@@ -64,7 +64,7 @@ export async function exportRecording(params: ExportRecordingParams): Promise<Ex
   const chunks = buildExportChunks({ durationSeconds, chunkSeconds: params.chunkSeconds ?? DEFAULT_CHUNK_SECONDS });
   const worker = params.workerFactory ? params.workerFactory() : createDefaultWorker();
   const parts: ArrayBuffer[] = [];
-  let settled = false;
+  let doneHandle: WaitForDoneHandle | null = null;
 
   const cleanup = (): void => {
     worker.terminate();
@@ -82,9 +82,10 @@ export async function exportRecording(params: ExportRecordingParams): Promise<Ex
       : undefined;
     checkAbort();
     const totalFrames = Math.round(durationSeconds * EXPORT_SAMPLE_RATE);
-    const donePromise = waitForDone(worker, parts, params.signal);
+    const done = waitForDone(worker, parts, params.signal);
+    doneHandle = done;
     // 取消可能先于 await 触发，提前挂接处理避免未捕获拒绝。
-    donePromise.catch(() => {});
+    done.promise.catch(() => {});
     sendMessage(worker, {
       type: ExportWorkerMessageType.Init,
       format,
@@ -107,8 +108,7 @@ export async function exportRecording(params: ExportRecordingParams): Promise<Ex
       }, [pcm.left.buffer, pcm.right.buffer]);
     }
     sendMessage(worker, { type: ExportWorkerMessageType.Finish });
-    await donePromise;
-    settled = true;
+    await done.promise;
     const bytes = parts.reduce((sum, part) => sum + part.byteLength, 0);
     const mimeType = MIME_BY_FORMAT[format];
     return {
@@ -119,15 +119,29 @@ export async function exportRecording(params: ExportRecordingParams): Promise<Ex
       chunkCount: chunks.length,
     };
   } finally {
-    if (!settled || params.signal?.aborted === true) {
-      cleanup();
-    }
+    // 成功、失败、取消与渲染异常路径都移除监听器、终止 Worker 并清理中间数组。
+    doneHandle?.dispose();
+    cleanup();
   }
 }
 
-function waitForDone(worker: Worker, parts: ArrayBuffer[], signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cleanupListeners = (): void => {
+interface WaitForDoneHandle {
+  readonly promise: Promise<void>;
+  readonly dispose: () => void;
+}
+
+function waitForDone(worker: Worker, parts: ArrayBuffer[], signal?: AbortSignal): WaitForDoneHandle {
+  let disposed = false;
+  let removeListeners: () => void = () => undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    const dispose = (): void => {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      removeListeners();
+    };
+    removeListeners = () => {
       worker.removeEventListener("message", onMessage);
       worker.removeEventListener("error", onError);
       signal?.removeEventListener("abort", onAbort);
@@ -138,7 +152,7 @@ function waitForDone(worker: Worker, parts: ArrayBuffer[], signal?: AbortSignal)
         parts.push(message.bytes.buffer as ArrayBuffer);
         return;
       }
-      cleanupListeners();
+      dispose();
       if (message.type === ExportWorkerMessageType.Done) {
         resolve();
       } else {
@@ -146,11 +160,11 @@ function waitForDone(worker: Worker, parts: ArrayBuffer[], signal?: AbortSignal)
       }
     };
     const onError = (event: ErrorEvent): void => {
-      cleanupListeners();
+      dispose();
       reject(new Error(event.message || "编码 Worker 异常"));
     };
     const onAbort = (): void => {
-      cleanupListeners();
+      dispose();
       worker.terminate();
       reject(new ExportCancelledError("导出已取消"));
     };
@@ -158,4 +172,11 @@ function waitForDone(worker: Worker, parts: ArrayBuffer[], signal?: AbortSignal)
     worker.addEventListener("error", onError);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
+  return {
+    promise,
+    dispose: () => {
+      disposed = true;
+      removeListeners();
+    },
+  };
 }

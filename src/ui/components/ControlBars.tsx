@@ -20,6 +20,8 @@ export interface ControlBarsProps {
   readonly totalSeconds: number;
   readonly leftRangeText: string;
   readonly rightRangeText: string;
+  readonly leftAuto: boolean;
+  readonly rightAuto: boolean;
   readonly overlap: boolean;
   readonly hintFull: string;
   readonly hintShort: string;
@@ -40,7 +42,7 @@ export interface ControlBarsProps {
 export function ControlBars(props: ControlBarsProps) {
   const {
     layout, appState, scoreTitle, scoreSubtitle, sessionStatus, followMode,
-    progressRatio, currentSeconds, totalSeconds, leftRangeText, rightRangeText, overlap,
+    progressRatio, currentSeconds, totalSeconds, leftRangeText, rightRangeText, leftAuto, rightAuto, overlap,
     hintFull, hintShort, assist, recordingActive, recordingSeconds,
     onToggleRecording, onOpenLibrary, onOpenModal, onRequestRemoveScore,
     onStartOrResume, onPause, onRestart, onSetFollowMode,
@@ -232,7 +234,7 @@ export function ControlBars(props: ControlBarsProps) {
             <RangeChip
               handLabel="左手"
               rangeText={leftRangeText}
-              auto={false}
+              auto={leftAuto}
               overlap={overlap}
               color="var(--region-left)"
               disabled={appState.replayActive}
@@ -242,7 +244,7 @@ export function ControlBars(props: ControlBarsProps) {
             <RangeChip
               handLabel="右手"
               rangeText={rightRangeText}
-              auto={false}
+              auto={rightAuto}
               overlap={overlap}
               color="var(--region-right)"
               disabled={appState.replayActive}

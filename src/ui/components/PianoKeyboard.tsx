@@ -17,6 +17,7 @@ export interface PianoKeyboardProps {
   readonly leftRangeText: string;
   readonly rightRangeText: string;
   readonly keybedRef?: RefObject<HTMLDivElement | null>;
+  readonly compensatedPitches?: ReadonlySet<number>;
 }
 
 function keyTintColor(state: KeyVisualState | undefined): string | null {
@@ -38,7 +39,7 @@ function keyTintColor(state: KeyVisualState | undefined): string | null {
 export const PianoKeyboard = memo(function PianoKeyboard(props: PianoKeyboardProps) {
   const {
     layout, labelsByPitch, statesByPitch, leftWindowStart, rightWindowStart,
-    leftAuto, rightAuto, overlap, leftRangeText, rightRangeText, keybedRef,
+    leftAuto, rightAuto, overlap, leftRangeText, rightRangeText, keybedRef, compensatedPitches,
   } = props;
   const table = buildKeyTable(layout.whiteW, layout.blackW);
   const leftLow = table.byMidi.get(leftWindowStart);
@@ -68,6 +69,8 @@ export const PianoKeyboard = memo(function PianoKeyboard(props: PianoKeyboardPro
         data-pitch={midi}
         data-note-name={midiToNoteName(midi)}
         data-key-state={state ?? "idle"}
+        data-compensated={compensatedPitches?.has(midi) ? "true" : undefined}
+        title={compensatedPitches?.has(midi) && label ? `另一只手补位提示：按 ${label} 发 ${midiToNoteName(midi)} 原音高` : midiToNoteName(midi)}
         style={{
           position: "absolute",
           left: x,

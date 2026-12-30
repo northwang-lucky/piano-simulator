@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import {
-  Hand, SustainMode, computeEffectiveSustain, manualOctaveStep, resolveCodeToHandPitch,
-} from "../../core/index.ts";
+import { Hand, manualOctaveStep, resolveCodeToHandPitch } from "../../core/index.ts";
 import type { SavedMapping, RuntimeAlignment } from "../../core/index.ts";
 import { KeyboardInputController, PointerInputController } from "../../input/index.ts";
 import type { PianoAudioController } from "./use-piano-audio.ts";
@@ -28,12 +26,11 @@ export interface LivePerformanceParams {
   readonly mapping: SavedMapping;
   readonly onMappingChange: (next: SavedMapping) => void;
   readonly alignment: RuntimeAlignment;
-  readonly sustainMode: SustainMode;
   readonly audio: PianoAudioController;
   readonly isPlayBlocked: () => boolean;
   readonly shouldSuppressKeyboard: () => boolean;
+  readonly shouldSuppressPitch?: (pitch: number) => boolean;
   readonly onLiveVoice?: (event: LiveVoiceEvent) => void;
-  readonly onPedalChange?: (down: boolean) => void;
   readonly resolvePressPitch?: (code: string, defaultPitch: number, hand: Hand) => number;
   readonly onNoteStruck?: (pitch: number) => void;
   readonly onKeyReleased?: (pitch: number) => void;
@@ -42,7 +39,6 @@ export interface LivePerformanceParams {
 export interface LivePerformanceController {
   readonly livePitches: ReadonlySet<number>;
   readonly manualPedal: boolean;
-  readonly effectivePedal: boolean;
   readonly blurNoticeAt: number;
   readonly keybedRef: RefObject<HTMLDivElement | null>;
   readonly releaseAllLive: () => void;
@@ -58,9 +54,9 @@ function defaultEditableCheck(target: EventTarget | null): boolean {
     || target instanceof HTMLSelectElement;
 }
 
-/** 现场键盘/鼠标/保留键/手动踏板/失焦释放：通过 src/input 控制器与 core 映射接口驱动。 */
+/** 现场键盘/鼠标/保留键/失焦释放：通过 src/input 控制器与 core 映射接口驱动；踏板发声由辅助延音运行时统一同步。 */
 export function useLivePerformance(params: LivePerformanceParams): LivePerformanceController {
-  const { audio, sustainMode } = params;
+  const { audio } = params;
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
@@ -74,20 +70,6 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
   const codeVoicesRef = useRef<Map<string, InternalVoice>>(new Map());
   const pointerVoicesRef = useRef<Map<number, InternalVoice[]>>(new Map());
   const manualPedalRef = useRef(false);
-
-  const effectivePedal = computeEffectiveSustain({ manualPedal, mode: sustainMode, scorePedal: false });
-
-  // 延音模式或手动空格变化时，通过 core 的叠加函数同步引擎踏板。
-  const { setEnginePedal } = audio;
-  const liveBlocked = params.isPlayBlocked();
-  useEffect(() => {
-    const nextPedal = computeEffectiveSustain({ manualPedal, mode: sustainMode, scorePedal: false });
-    // 回放与导出锁定期间引擎踏板由回放调度器独占；解锁后恢复现场踏板状态。
-    if (!paramsRef.current.isPlayBlocked()) {
-      setEnginePedal(nextPedal);
-    }
-    paramsRef.current.onPedalChange?.(nextPedal);
-  }, [manualPedal, sustainMode, setEnginePedal, audio.samplesReady, liveBlocked]);
 
   // 采样就绪后，只补发尚未送入引擎、且仍按住的现场音符（用 sounding 标记防重复）。
   useEffect(() => {
@@ -144,7 +126,6 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
     if (p.isPlayBlocked() || codeVoicesRef.current.has(code)) {
       return;
     }
-    void p.audio.ensureRunning();
     const resolved = resolveCodeToHandPitch(p.mapping, code, p.alignment);
     if (resolved === null) {
       return;
@@ -152,6 +133,11 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
     const pitch = p.resolvePressPitch !== undefined
       ? p.resolvePressPitch(code, resolved.pitch, resolved.hand)
       : resolved.pitch;
+    // 已被系统接管的本组目标音不重复手动发声，避免同一目标触发两次。
+    if (p.shouldSuppressPitch?.(pitch)) {
+      return;
+    }
+    void p.audio.ensureRunning();
     const voice = startPitch(pitch);
     codeVoicesRef.current.set(code, voice);
     setKeyboardPitches((prev) => new Map(prev).set(code, pitch));
@@ -257,7 +243,7 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
       container,
       onNoteOn: (pitch) => {
         const p = paramsRef.current;
-        if (p.isPlayBlocked()) {
+        if (p.isPlayBlocked() || p.shouldSuppressPitch?.(pitch)) {
           return;
         }
         void p.audio.ensureRunning();
@@ -291,7 +277,6 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
   return {
     livePitches,
     manualPedal,
-    effectivePedal,
     blurNoticeAt,
     keybedRef,
     releaseAllLive,

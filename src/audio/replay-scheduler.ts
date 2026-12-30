@@ -54,13 +54,15 @@ export function startReconstructedVoice(
   if (created === null) {
     return;
   }
-  if (voice.stage === "sustained") {
+  if (voice.stage === "sustained" || voice.stage === "released") {
     const elapsed = voice.releaseElapsed ?? 0;
     created.releasedAt = when;
-    created.sustainHeld = true;
+    created.sustainHeld = voice.stage === "sustained";
     const remaining = Math.max(0.01, releaseTail - elapsed);
     engine.applyDecay(created, when, remaining);
-    engine.setPedal(true, when);
+    if (voice.stage === "sustained") {
+      engine.setPedal(true, when);
+    }
   }
 }
 

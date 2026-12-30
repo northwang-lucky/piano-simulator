@@ -12,10 +12,14 @@ import { encodeWavPcm16, writeWavHeader } from "../../src/export/wav.ts";
 import { EventType } from "../../src/core/index.ts";
 
 class FakeWorker {
+  failOnFinish = false;
   onmessage: ((event: MessageEvent<ExportWorkerOutbound>) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
   terminated = false;
   private readonly listeners = new Map<string, Array<(event: unknown) => void>>();
+  get listenerCount(): number {
+    return [...this.listeners.values()].reduce((sum, list) => sum + list.length, 0);
+  }
   addEventListener(type: string, listener: (event: unknown) => void): void {
     const list = this.listeners.get(type) ?? [];
     list.push(listener);
@@ -31,6 +35,10 @@ class FakeWorker {
     }
     if (message.type === ExportWorkerMessageType.Chunk) {
       this.emit({ type: ExportWorkerMessageType.Part, bytes: new Uint8Array([1, 2, 3, 4]) });
+      return;
+    }
+    if (this.failOnFinish) {
+      this.emit({ type: ExportWorkerMessageType.Error, message: "编码失败" });
       return;
     }
     this.emit({ type: ExportWorkerMessageType.Done });
@@ -97,7 +105,66 @@ describe("导出编排", () => {
     expect(result.chunkCount).toBe(2);
     expect(result.mimeType).toBe("audio/wav");
     expect(result.bytes).toBe(44 + 8);
-    expect(workers[0]?.terminated).toBe(false);
+    expect(workers[0]?.terminated).toBe(true);
+    const blobBytes = new Uint8Array(await result.blob.arrayBuffer());
+    expect(blobBytes.byteLength).toBe(44 + 8);
+    expect(String.fromCharCode(...blobBytes.slice(0, 4))).toBe("RIFF");
+  });
+
+  it("Worker 报错时终止 Worker 并释放资源", async () => {
+    const workers: FakeWorker[] = [];
+    await expect(exportRecording({
+      events: [],
+      durationSeconds: 30,
+      sampleSet: { assets: [], roots: [], buffers: new Map() },
+      format: ExportFormat.Wav,
+      chunkSeconds: 30,
+      renderChunk: async () => ({ left: new Float32Array(2), right: new Float32Array(2) }),
+      workerFactory: () => {
+        const worker = new FakeWorker();
+        worker.failOnFinish = true;
+        workers.push(worker);
+        return worker as unknown as Worker;
+      },
+    })).rejects.toThrow("编码失败");
+    expect(workers[0]?.terminated).toBe(true);
+  });
+
+  it("renderChunk 抛错时移除 AbortSignal 与 Worker 监听并终止 Worker", async () => {
+    const controller = new AbortController();
+    let addCount = 0;
+    let removeCount = 0;
+    const originalAdd = controller.signal.addEventListener.bind(controller.signal);
+    const originalRemove = controller.signal.removeEventListener.bind(controller.signal);
+    controller.signal.addEventListener = ((...args: Parameters<typeof originalAdd>) => {
+      addCount += 1;
+      return originalAdd(...args);
+    }) as typeof controller.signal.addEventListener;
+    controller.signal.removeEventListener = ((...args: Parameters<typeof originalRemove>) => {
+      removeCount += 1;
+      return originalRemove(...args);
+    }) as typeof controller.signal.removeEventListener;
+
+    const workers: FakeWorker[] = [];
+    await expect(exportRecording({
+      events: [],
+      durationSeconds: 30,
+      sampleSet: { assets: [], roots: [], buffers: new Map() },
+      format: ExportFormat.Wav,
+      chunkSeconds: 30,
+      signal: controller.signal,
+      renderChunk: async () => { throw new Error("渲染失败"); },
+      workerFactory: () => {
+        const worker = new FakeWorker();
+        workers.push(worker);
+        return worker as unknown as Worker;
+      },
+    })).rejects.toThrow("渲染失败");
+
+    expect(addCount).toBe(1);
+    expect(removeCount).toBe(1);
+    expect(workers[0]?.terminated).toBe(true);
+    expect(workers[0]?.listenerCount).toBe(0);
   });
 
   it("取消时终止 Worker 并释放资源", async () => {

@@ -124,3 +124,45 @@
 - 验证结果：
   - `npm run typecheck` = 0；`npm test` = 0（17 个文件、73 条用例）；`npm run build` = 0（无警告）。
   - `node /tmp/piano-stagec-verify.mjs`（真实 Chromium CDP，38 项）= 0，38/38 通过；MP3 真实落盘 63,936 字节且帧头有效，外部网络请求 0，未捕获异常与 console.error 均为 0。报告见 `/tmp/piano-stagec-verify-report.json`。
+
+## 10. 阶段 D 实现补充（非 UI 逻辑）
+
+- `src/app/assist/assist-runtime.ts`：`AssistConfig`、`DEFAULT_ASSIST_CONFIG`、`planAssistedTargets`、`computeAssistAlignment`、`scheduleAutoNotes`、`resolveEffectiveSustain`、`getAssistIndicators`。自动黑键优先认领黑键，剩余超范围音再补位或代弹；同一目标编号只出现一次；自由跟弹用曲谱时钟换算音频时间，等待模式用实际音频时钟按谱面时值释放；全部自动完成时在最后释放点推进。自动升降调、曲谱延音与补位/代弹在未加载曲谱或录音回放时不重算，手动偏移不关闭辅助。
+- `src/audio/assist-scheduler.ts`：`AssistAudioScheduler` 直接调用内部引擎与录制器，按绝对音频时钟排程自动音符与踏板，并按同一时钟写入录制事件；自动音符编号加 `AUTO_NOTE_ID_OFFSET` 避免与手动音符冲突。
+- `src/audio/recorder.ts` 扩展 `recordNoteOnAt`、`recordNoteOffAt`、`recordPedalAt`，支持精确时钟事件写入。
+- 测试：`tests/unit/assist-runtime.test.ts` 覆盖组合规则、去重、双模式时钟、全部超出推进、自动升降调边界、曲谱延音与手动叠加、六个指示灯、自动事件录制写入。
+
+### 阶段 D 非 UI 验证结果
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `npm run typecheck`（`tsc --noEmit`） | 0 | 无报错 |
+| `npm test`（`vitest run`） | 0 | 18 个测试文件、81 条用例全部通过 |
+| `npm run build`（`vite build`） | 0 | 无警告 |
+
+## 11. BUG-001 修复：分片边界释放尾音被截断
+
+- 根因：`src/core/events/reconstruct.ts` 在 `PedalUp` 时立即清空延音 voice；`src/export/offline-render.ts` 的 OfflineAudioContext 只渲染到 `chunk.end`，未给释放尾音留时间。
+- 通用修复：
+  - `reconstructAt` 新增 `released` 阶段与 `releasedNotes` 输出，保留已松开但仍在 `releaseTailSeconds` 内的 voice（含 `noteOn`、`noteOff`、`sampleOffset`、`releaseElapsed`），按剩余尾音释放。
+  - `restoreReplayState` / `startReconstructedVoice` 支持 `sustained` 与 `released` 两种衰减重建。
+  - `renderExportChunk` 额外渲染 `releaseTailSeconds`，事件窗口仍只到 `chunk.end`，输出按 `[start, end)` 精确裁切，避免重复纳入下一片音符或截断尾音。
+- 回归测试：`tests/unit/tail-boundary.test.ts` 覆盖踏板释放与 `noteOff` 恰好落在片首、跨分片尾音、拼接帧数、暂停续播不回退。
+- 验证结果：
+  - `npm run typecheck` = 0；`npm test` = 0（19 个文件、86 条用例）；`npm run build` = 0。
+  - `node /tmp/piano-verification/tail-export.mjs` = 0；30.0–30.9 秒 RMS 从 0.01198 平滑衰减到 0.00039（修复前全为 0），证据 `/tmp/piano-tail-rms-fixed.json`。
+  - `node /tmp/piano-verification/long-export.mjs` = 0（600 秒 WAV/MP3 各 20 分片）；`node /tmp/piano-stagec-verify.mjs` = 0（38/38）；`node /tmp/piano-staged-verify.mjs` = 0（27/27）。
+
+## 12. BUG-002 修复：导出成功路径清理 Worker
+
+- 根因：`exportRecording` 只在失败或取消路径终止 Worker，成功路径遗留 Worker 未清理。
+- 修复：`finally` 统一调用 `cleanup()`，成功、失败与取消路径都终止 Worker 并清空中间数组；`waitForDone` 在结束时移除消息、错误与取消监听。Blob 由 `new Blob(parts)` 持有独立副本，不受 Worker 终止影响。
+- 测试：`tests/unit/export.test.ts` 补充成功路径 Worker 终止与 Blob 内容可读取断言，以及 Worker 报错路径终止断言。
+- 验证：`npm run typecheck` = 0；`npm test` = 0（19 个文件、87 条用例）；`npm run build` = 0；`node /tmp/piano-stagec-verify.mjs` = 0（38/38）。
+
+### BUG-002 补充修复：渲染失败路径监听器残留
+
+- 根因：`renderChunk` 抛错时 `await done.promise` 未执行，`waitForDone` 注册的 `AbortSignal` 取消监听器未移除。
+- 修复：`waitForDone` 返回 `{ promise, dispose }` 句柄，`exportRecording` 在 `finally` 统一调用 `dispose()` 与 `cleanup()`，覆盖成功、失败、取消与渲染异常路径。
+- 测试：`tests/unit/export.test.ts` 新增渲染失败路径断言，确认 AbortSignal 监听增减各 1、Worker 监听剩余 0、Worker 已终止。
+- 验证：`npm run typecheck` = 0；`npm test` = 0（19 个文件、88 条用例）；`npm run build` = 0；检查角色临时回归 `bug002-listener-leak.test.ts` = 0（残留监听器 0）；`node /tmp/piano-stagec-verify.mjs` = 0（38/38）；`node /tmp/piano-verification/tail-export.mjs` = 0。

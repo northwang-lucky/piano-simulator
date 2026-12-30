@@ -35,7 +35,8 @@ export interface RecorderFlowController {
   readonly saveError: string | null;
   readonly saving: boolean;
   readonly handleLiveVoice: (event: LiveVoiceEvent) => void;
-  readonly handlePedalChange: (down: boolean) => void;
+  readonly getActiveRecorder: () => EventRecorder | null;
+  readonly getRecordingStartClock: () => number;
   readonly toggleRecording: () => void;
   readonly startRecording: () => void;
   readonly continueBlankRecording: () => void;
@@ -106,12 +107,12 @@ export function useRecorderFlow(params: RecorderFlowParams): RecorderFlowControl
     }
   }, []);
 
-  const handlePedalChange = useCallback((down: boolean): void => {
+  const getActiveRecorder = useCallback((): EventRecorder | null => {
     const recorder = recorderRef.current;
-    if (recorder !== null && recorder.isActive) {
-      recorder.recordPedal(down);
-    }
+    return recorder !== null && recorder.isActive ? recorder : null;
   }, []);
+
+  const getRecordingStartClock = useCallback((): number => startClockRef.current, []);
 
   const beginFreshRecording = useCallback((): void => {
     const p = paramsRef.current;
@@ -277,7 +278,8 @@ export function useRecorderFlow(params: RecorderFlowParams): RecorderFlowControl
     saveError,
     saving,
     handleLiveVoice,
-    handlePedalChange,
+    getActiveRecorder,
+    getRecordingStartClock,
     toggleRecording,
     startRecording,
     continueBlankRecording,

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./styles/studio.css";
 import {
-  Hand, MIDI_MAX, MIDI_MIN, SustainMode, getEffectiveWindow, midiToNoteName, resolvePitchToCode,
+  Hand, SustainMode, getEffectiveWindow, midiToNoteName,
 } from "../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../core/index.ts";
 import { FollowMode, ScoreTransportStatus } from "../app/index.ts";
 import { loadMappingPreferences, saveMappingPreferences } from "../storage/index.ts";
+import type { AssistConfig, ScoreInputOptions } from "../app/index.ts";
 import { useWindowSize } from "./hooks/use-window-size.ts";
 import { usePianoAudio } from "./hooks/use-piano-audio.ts";
 import { useLivePerformance } from "./hooks/use-live-performance.ts";
@@ -15,15 +16,18 @@ import { useRecordingDb } from "./hooks/use-recording-db.ts";
 import { useRecorderFlow } from "./hooks/use-recorder-flow.ts";
 import { useReplayController } from "./hooks/use-replay-controller.ts";
 import { useRecordLibrary } from "./hooks/use-record-library.ts";
+import { useAssistRuntime } from "./hooks/use-assist-runtime.ts";
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, computeWindowLayout, formatTimeSeconds } from "./model/layout.ts";
-import { codeToShortLabel, doWindowsOverlap, handWindowRangeText } from "./model/labels.ts";
+import { doWindowsOverlap, handWindowRangeText } from "./model/labels.ts";
+import {
+  buildBarHints, buildHintCard, buildKeyStates, buildPitchLabels, buildStatusItems, buildTargetLine,
+} from "./model/main-stage-view.ts";
 import { ModalKind } from "./model/types.ts";
-import type { AssistSettingsState, KeyVisualState, ScreenHintCard } from "./model/types.ts";
+import type { AssistSettingsState } from "./model/types.ts";
 import { ControlBars } from "./components/ControlBars.tsx";
 import { PianoKeyboard } from "./components/PianoKeyboard.tsx";
 import { ScoreScreen } from "./components/ScoreScreen.tsx";
 import { AssistStatusBar } from "./components/AssistStatusBar.tsx";
-import type { AssistStatusItem } from "./components/AssistStatusBar.tsx";
 import { StageCOverlays } from "./components/StageCOverlays.tsx";
 import { ImportScorePanel } from "./panels/ImportScorePanel.tsx";
 import { TrackSelectPanel } from "./panels/TrackSelectPanel.tsx";
@@ -36,18 +40,7 @@ import { WindowTooSmallScreen } from "./screens/WindowTooSmallScreen.tsx";
 import { AudioBlockedScreen } from "./screens/AudioBlockedScreen.tsx";
 import { MiniButton } from "./components/PanelControls.tsx";
 
-const ZERO_ALIGNMENT: RuntimeAlignment = { left: 0, right: 0 };
 const BLUR_NOTICE_MS = 3200;
-
-const OVERLAP_HINT_CARD: ScreenHintCard = {
-  title: "音区重叠",
-  lines: [
-    "保留当前设置，系统不自动纠正",
-    "目标仍按轨道分配或分割点决定由哪只手演奏",
-    "按分配结果只触发一次，不会重复发声",
-  ],
-  tone: "info",
-};
 
 /** 钢琴模拟器前端主入口：组装 core/app/audio/storage/export 接口与 r20 界面。 */
 export function PianoApp() {
@@ -70,8 +63,19 @@ export function PianoApp() {
   });
   const voiceBridgeRef = useRef({
     onVoice: (_event: LiveVoiceEvent) => undefined as void,
-    onPedal: (_down: boolean) => undefined as void,
   });
+  const scoreBridgeRef = useRef<{
+    getInputOptions: () => ScoreInputOptions;
+    isAutoNoteTarget: (noteId: number) => boolean;
+  }>({
+    getInputOptions: () => ({}),
+    isAutoNoteTarget: () => false,
+  });
+  const liveAssistBridgeRef = useRef({
+    resolvePressPitch: (_code: string, defaultPitch: number): number => defaultPitch,
+    shouldSuppressPitch: (_pitch: number): boolean => false,
+  });
+  const sharedAlignment = useRef<{ left: number; right: number }>({ left: 0, right: 0 });
   const openLibraryBridgeRef = useRef((): void => undefined);
   const playBlockedRef = useRef(false);
   const captureActiveRef = useRef(false);
@@ -80,6 +84,8 @@ export function PianoApp() {
     audioCurrentTime: () => audio.contextRef.current?.currentTime ?? performance.now() / 1000,
     screenHeight: layout.screenH,
     onClearLiveForSessionChange: () => liveBridgeRef.current.releaseAll(),
+    getInputOptions: () => scoreBridgeRef.current.getInputOptions(),
+    isAutoNoteTarget: (noteId) => scoreBridgeRef.current.isAutoNoteTarget(noteId),
   });
   const dbCtl = useRecordingDb();
 
@@ -107,13 +113,13 @@ export function PianoApp() {
   const live = useLivePerformance({
     mapping,
     onMappingChange: handleMappingChange,
-    alignment: ZERO_ALIGNMENT,
-    sustainMode: assistSettings.sustainMode,
+    alignment: sharedAlignment.current,
     audio,
     isPlayBlocked: handleIsPlayBlocked,
     shouldSuppressKeyboard: handleShouldSuppressKeyboard,
+    shouldSuppressPitch: (pitch) => liveAssistBridgeRef.current.shouldSuppressPitch(pitch),
+    resolvePressPitch: (code, defaultPitch) => liveAssistBridgeRef.current.resolvePressPitch(code, defaultPitch),
     onLiveVoice: (event) => voiceBridgeRef.current.onVoice(event),
-    onPedalChange: (down) => voiceBridgeRef.current.onPedal(down),
     onNoteStruck: (pitch) => liveBridgeRef.current.onStruck(pitch),
     onKeyReleased: (pitch) => liveBridgeRef.current.onReleased(pitch),
   });
@@ -127,6 +133,26 @@ export function PianoApp() {
     releaseLiveNotes: () => liveBridgeRef.current.releaseAll(),
     onSavedOpenLibrary: () => openLibraryBridgeRef.current(),
   });
+
+  const assistConfig = useMemo<AssistConfig>(() => ({
+    autoTranspose: assistSettings.transpose,
+    sustainMode: assistSettings.sustainMode,
+    autoBlackKey: assistSettings.autoBlack,
+    autoOutOfScope: assistSettings.autoReplace,
+  }), [assistSettings]);
+
+  const assist = useAssistRuntime({
+    config: assistConfig,
+    mapping,
+    score,
+    audio,
+    manualPedal: live.manualPedal,
+    getActiveRecorder: recorder.getActiveRecorder,
+    getRecordingStartClock: recorder.getRecordingStartClock,
+    clockNow: () => audio.contextRef.current?.currentTime ?? performance.now() / 1000,
+  });
+  sharedAlignment.current.left = assist.alignment.left;
+  sharedAlignment.current.right = assist.alignment.right;
 
   const replay = useReplayController({
     audio,
@@ -164,9 +190,22 @@ export function PianoApp() {
   useEffect(() => {
     voiceBridgeRef.current = {
       onVoice: recorder.handleLiveVoice,
-      onPedal: recorder.handlePedalChange,
     };
-  }, [recorder.handleLiveVoice, recorder.handlePedalChange]);
+  }, [recorder.handleLiveVoice]);
+
+  useEffect(() => {
+    scoreBridgeRef.current = {
+      getInputOptions: () => ({
+        requiredNoteIds: assist.requiredNoteIds,
+        autoCompletedNoteIds: assist.autoCompletedIds,
+      }),
+      isAutoNoteTarget: (noteId) => assist.autoNoteIds.has(noteId),
+    };
+    liveAssistBridgeRef.current = {
+      resolvePressPitch: assist.resolvePressPitch,
+      shouldSuppressPitch: assist.shouldSuppressPitch,
+    };
+  }, [assist.requiredNoteIds, assist.autoCompletedIds, assist.autoNoteIds, assist.resolvePressPitch, assist.shouldSuppressPitch]);
 
   useEffect(() => {
     openLibraryBridgeRef.current = library.openLibrary;
@@ -194,115 +233,61 @@ export function PianoApp() {
     setDismissedLoadError(null);
   }, [audio.loadError]);
 
-  const leftWindowStart = getEffectiveWindow(mapping, Hand.Left, 0).windowStart;
-  const rightWindowStart = getEffectiveWindow(mapping, Hand.Right, 0).windowStart;
+  const leftWindowStart = getEffectiveWindow(mapping, Hand.Left, assist.alignment.left).windowStart;
+  const rightWindowStart = getEffectiveWindow(mapping, Hand.Right, assist.alignment.right).windowStart;
   const overlap = doWindowsOverlap(leftWindowStart, rightWindowStart);
   const leftRangeText = handWindowRangeText(leftWindowStart);
   const rightRangeText = handWindowRangeText(rightWindowStart);
 
-  const labelsByPitch = useMemo(() => {
-    const map = new Map<number, string>();
-    for (let pitch = MIDI_MIN; pitch <= MIDI_MAX; pitch += 1) {
-      const leftCode = resolvePitchToCode(mapping, Hand.Left, pitch, 0);
-      const rightCode = resolvePitchToCode(mapping, Hand.Right, pitch, 0);
-      const code = leftCode ?? rightCode;
-      if (code !== null) {
-        map.set(pitch, codeToShortLabel(code));
-      }
-    }
-    return map;
-  }, [mapping]);
+  const labelsByPitch = useMemo(() => buildPitchLabels({
+    mapping, alignment: assist.alignment, compensatedLabels: assist.compensatedLabelByPitch,
+  }), [mapping, assist.alignment, assist.compensatedLabelByPitch]);
 
   const replayActiveView = replay.screenView;
-  const statesByPitch = useMemo(() => {
-    const map = new Map<number, KeyVisualState>();
-    if (replayActiveView !== null) {
-      for (const pitch of replay.pressedPitches) {
-        map.set(pitch, "down");
-      }
-      return map;
-    }
-    const currentGroup = score.groups[score.session.targetIndex];
-    const showTarget = score.loadedScore !== null
-      && score.session.status !== ScoreTransportStatus.Stopped
-      && currentGroup !== undefined;
-    if (showTarget && currentGroup !== undefined) {
-      for (const note of currentGroup.notes) {
-        map.set(note.pitch, "target");
-      }
-    }
-    for (const pitch of live.livePitches) {
-      const isTarget = currentGroup !== undefined && currentGroup.notes.some((n) => n.pitch === pitch);
-      if (score.session.status === ScoreTransportStatus.Playing && score.session.mode === FollowMode.Wait && isTarget) {
-        map.set(pitch, "correct");
-      } else {
-        map.set(pitch, "down");
-      }
-    }
-    const nowPerf = performance.now();
-    for (const [pitch, expiry] of score.wrongPitches) {
-      if (expiry > nowPerf) {
-        map.set(pitch, "wrong");
-      }
-    }
-    return map;
-  }, [replayActiveView, replay.pressedPitches, score.groups, score.session, score.loadedScore, live.livePitches, score.wrongPitches]);
+  const statesByPitch = useMemo(() => buildKeyStates({
+    replayPressed: replayActiveView !== null ? replay.pressedPitches : null,
+    userTargetPitches: assist.userTargetPitches,
+    autoMarkerPitches: assist.autoMarkerPitches,
+    livePitches: live.livePitches,
+    sessionStatus: score.session.status,
+    followMode: score.session.mode,
+    wrongPitches: score.wrongPitches,
+  }), [replayActiveView, replay.pressedPitches, assist.userTargetPitches, assist.autoMarkerPitches, score.session.status, score.session.mode, live.livePitches, score.wrongPitches]);
 
-  const hintCard: ScreenHintCard | null = useMemo(() => {
-    if (replayActiveView !== null) {
-      if (replayActiveView.statusLabel === "回放中") {
-        return {
-          title: "回放中",
-          lines: [
-            `录音：${replayActiveView.name}`,
-            "键盘和鼠标演奏已停用，曲谱与演奏控件已锁定",
-            "停止回放后恢复",
-          ],
-          tone: "info",
-        };
-      }
-      return {
-        title: "已暂停",
-        lines: [
-          `录音：${replayActiveView.name}`,
-          `停在 ${formatTimeSeconds(replay.positionSeconds)}，点「续播」继续`,
-          "键盘和鼠标演奏已停用，停止回放后恢复",
-        ],
-        tone: "info",
-      };
-    }
-    if (overlap && score.externalCard === null && score.wrongPitches.size === 0) {
-      return OVERLAP_HINT_CARD;
-    }
-    return score.summary.hintCard;
-  }, [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches, score.summary.hintCard]);
+  const currentGroupNotes = score.groups[score.session.targetIndex]?.notes ?? [];
+  const targetLine = useMemo(() => buildTargetLine({
+    replayActive: score.appState.replayActive,
+    scoreLoaded: score.loadedScore !== null,
+    fallback: score.summary.targetLine,
+    groupNotes: currentGroupNotes,
+    autoNotes: assist.plan.autoNotes,
+    requiredNoteIds: assist.requiredNoteIds,
+  }), [score.appState.replayActive, score.loadedScore, score.summary.targetLine, currentGroupNotes, assist.plan.autoNotes, assist.requiredNoteIds]);
 
-  const statusItems = useMemo<readonly AssistStatusItem[]>(() => {
-    if (replayActiveView !== null) {
-      const pedal = replay.pedalDown;
-      return [
-        { key: "manualPedal", label: `录音 手动踏板 ${pedal ? "已踩下" : "未踩下"}`, hint: "来自录音事件", on: pedal },
-        { key: "transpose", label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
-        { key: "sustainMode", label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
-        { key: "autoBlack", label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
-        { key: "autoReplace", label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
-        { key: "sustainHold", label: pedal ? "录音 延音保持中" : "录音 延音未保持", on: pedal },
-      ];
-    }
-    const sustainLabel = assistSettings.sustainMode === SustainMode.Sustained
-      ? "持续延音"
-      : assistSettings.sustainMode === SustainMode.Score
-        ? "曲谱延音"
-        : "关闭";
-    return [
-      { key: "manualPedal", label: `手动踏板 ${live.manualPedal ? "已踩下" : "未踩下"}`, hint: "空格", on: live.manualPedal },
-      { key: "transpose", label: `自动升降调 ${assistSettings.transpose ? "开启" : "关闭"}`, hint: "对齐音高", on: assistSettings.transpose },
-      { key: "sustainMode", label: `延音模式 ${sustainLabel}`, hint: "按音符时间", on: assistSettings.sustainMode !== SustainMode.Off },
-      { key: "autoBlack", label: `自动黑键 ${assistSettings.autoBlack ? "开启" : "关闭"}`, hint: "系统代弹", on: assistSettings.autoBlack },
-      { key: "autoReplace", label: "超范围自动代弹", hint: assistSettings.autoReplace ? "开启" : "关闭", on: assistSettings.autoReplace },
-      { key: "sustainHold", label: live.effectivePedal ? "延音保持中" : "延音未保持", on: live.effectivePedal },
-    ];
-  }, [replayActiveView, replay.pedalDown, assistSettings, live.manualPedal, live.effectivePedal]);
+  const hintCard = useMemo(() => buildHintCard({
+    replayStatusLabel: replayActiveView?.statusLabel ?? null,
+    replayName: replayActiveView?.name ?? null,
+    replayPositionSeconds: replay.positionSeconds,
+    overlap,
+    externalCard: score.externalCard,
+    hasWrongPitches: score.wrongPitches.size > 0,
+    fallbackCard: score.summary.hintCard,
+    isWaitPlaying: score.session.status === ScoreTransportStatus.Playing
+      && score.appState.followMode === FollowMode.Wait
+      && score.loadedScore !== null,
+    groupNotes: currentGroupNotes,
+    requiredNoteIds: assist.requiredNoteIds,
+    heldTargetPitches: score.heldTargetPitches,
+    hasAutoNotes: assist.plan.autoNotes.length > 0,
+  }), [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches.size, score.summary.hintCard, score.session.status, score.appState.followMode, score.loadedScore, currentGroupNotes, assist.requiredNoteIds, score.heldTargetPitches, assist.plan.autoNotes.length]);
+
+  const statusItems = useMemo(() => buildStatusItems({
+    inReplay: replayActiveView !== null,
+    replayPedalDown: replay.pedalDown,
+    indicators: assist.indicators,
+    sustainMode: assistSettings.sustainMode,
+    scoreLoaded: score.loadedScore !== null,
+  }), [replayActiveView, replay.pedalDown, assist.indicators, assistSettings.sustainMode, score.loadedScore]);
 
   if (!audio.audioSupported) {
     return <AudioBlockedScreen onRedetect={audio.redetectAudio} />;
@@ -312,38 +297,14 @@ export function PianoApp() {
   }
 
   const { appState, session } = score;
-  const barHintFull = appState.replayActive
-    ? "回放中：曲谱与演奏控件已锁定，停止回放后恢复"
-    : appState.recordingActive
-      ? "正在现场录制：再次点击录制按钮结束并命名保存"
-      : library.exporting
-        ? "正在导出音频文件，可稍候或取消导出"
-        : score.wrongPitches.size > 0
-          ? "按错了：曲谱不前进，请按目标音"
-          : score.loadedScore === null
-            ? "还没有曲谱：点「更换曲谱」导入文件或选内置示例"
-            : session.mode === FollowMode.Wait
-              ? "等待模式：按对全部目标音，曲谱才前进"
-              : session.status === ScoreTransportStatus.Playing
-                ? "自由跟弹：按提示演奏，曲谱不会等待"
-                : session.status === ScoreTransportStatus.Paused
-                  ? "已暂停：曲谱停在当前进度，点「继续」接着演奏"
-                  : "已加载曲谱：点「开始」开始跟弹，或直接弹奏键盘";
-  const barHintShort = appState.replayActive
-    ? "回放中 · 控件锁定"
-    : appState.recordingActive
-      ? "录制中"
-      : library.exporting
-        ? "导出中"
-        : score.wrongPitches.size > 0
-          ? "按错不前进"
-          : score.loadedScore === null
-            ? "未加载曲谱"
-            : session.mode === FollowMode.Wait
-              ? "等待目标音"
-              : session.status === ScoreTransportStatus.Playing
-                ? "自由跟弹中"
-                : "曲谱未在播放";
+  const barHints = buildBarHints({
+    appState,
+    exporting: library.exporting,
+    hasWrong: score.wrongPitches.size > 0,
+    transposeOn: assistSettings.transpose,
+    sessionMode: session.mode,
+    sessionStatus: session.status,
+  });
 
   const showAudioToast = (audio.loadError !== null && dismissedLoadError !== audio.loadError) || audio.resumeError !== null;
   const audioToastText = audio.loadError ?? audio.resumeError;
@@ -373,11 +334,18 @@ export function PianoApp() {
       data-exporting={String(library.exporting)}
       data-record-count={String(dbCtl.usage.recordCount)}
       data-used-bytes={String(dbCtl.usage.totalBytes)}
+      data-align-left={String(assist.alignment.left)}
+      data-align-right={String(assist.alignment.right)}
+      data-auto-note-count={String(assist.autoNoteIds.size)}
+      data-user-key-count={String(assist.plan.userKeys.length)}
+      data-compensated-count={String(assist.compensatedPitches.size)}
+      data-score-pedal={String(assist.scorePedalActive)}
+      data-effective-sustain={String(assist.indicators.effectiveSustain)}
     >
       <ScoreScreen
         layout={layout}
         infoLine={score.summary.infoLine}
-        targetLine={score.summary.targetLine}
+        targetLine={targetLine}
         modeLine={score.summary.modeLine}
         hintCard={hintCard}
         frameRef={score.frameRef}
@@ -406,9 +374,11 @@ export function PianoApp() {
         totalSeconds={score.summary.totalSeconds}
         leftRangeText={leftRangeText}
         rightRangeText={rightRangeText}
+        leftAuto={assist.leftAuto}
+        rightAuto={assist.rightAuto}
         overlap={overlap}
-        hintFull={barHintFull}
-        hintShort={barHintShort}
+        hintFull={barHints.full}
+        hintShort={barHints.short}
         assist={assistSettings}
         recordingActive={appState.recordingActive}
         recordingSeconds={recorder.recordingSeconds}
@@ -428,12 +398,13 @@ export function PianoApp() {
         statesByPitch={statesByPitch}
         leftWindowStart={leftWindowStart}
         rightWindowStart={rightWindowStart}
-        leftAuto={false}
-        rightAuto={false}
+        leftAuto={assist.leftAuto}
+        rightAuto={assist.rightAuto}
         overlap={overlap}
         leftRangeText={leftRangeText}
         rightRangeText={rightRangeText}
         keybedRef={live.keybedRef}
+        compensatedPitches={assist.compensatedPitches}
       />
 
       <AssistStatusBar x={layout.side} y={layout.statusY} width={layout.keysW} items={statusItems} />

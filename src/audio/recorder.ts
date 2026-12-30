@@ -75,6 +75,31 @@ export class EventRecorder {
     this.push({ type: down ? EventType.PedalDown : EventType.PedalUp });
   }
 
+  /** 按指定音频时钟记录自动音符开，供采样精确调度使用。 */
+  recordNoteOnAt(pitch: number, velocity: number, time: number, noteId?: number): number {
+    if (!this.active) {
+      return -1;
+    }
+    const id = noteId ?? this.nextNoteId++;
+    this.pushAt({ type: EventType.NoteOn, pitch, velocity, noteId: id }, time);
+    return id;
+  }
+
+  recordNoteOffAt(pitch: number, noteId: number, time: number): void {
+    if (!this.active) {
+      return;
+    }
+    this.pushAt({ type: EventType.NoteOff, pitch, velocity: 0, noteId }, time);
+  }
+
+  recordPedalAt(down: boolean, time: number): void {
+    if (!this.active || down === this.pedalDown) {
+      return;
+    }
+    this.pedalDown = down;
+    this.pushAt({ type: down ? EventType.PedalDown : EventType.PedalUp }, time);
+  }
+
   stop(): RecordingStartResult {
     this.active = false;
     const durationSeconds = getRecordingDuration(this.events, this.releaseTailSeconds);
@@ -83,8 +108,11 @@ export class EventRecorder {
   }
 
   private push(event: Omit<RecordEvent, "time">): void {
-    const time = Math.max(0, this.clock() - this.startClock);
-    this.events.push({ time, ...event });
+    this.pushAt(event, this.clock() - this.startClock);
+  }
+
+  private pushAt(event: Omit<RecordEvent, "time">, relativeTime: number): void {
+    this.events.push({ time: Math.max(0, relativeTime), ...event });
   }
 
   private findLatestNoteId(pitch: number): number | null {

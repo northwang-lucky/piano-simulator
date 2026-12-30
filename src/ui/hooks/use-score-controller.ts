@@ -6,7 +6,7 @@ import {
   applyScoreInput, commitScoreAdvance, createInitialAppState, getActionAvailability, getCurrentTargetGroup,
   reduceAppState, restartScoreSession, resumeScoreSession, startScoreSession, stopScoreSession,
 } from "../../app/index.ts";
-import type { AppAction, AppState, ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
+import type { AppAction, AppState, ScoreInputOptions, ScoreInputResult, ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
 import { parseScoreFile } from "../../parsers/index.ts";
 import type { ScoreParseError, UnifiedScore } from "../../parsers/index.ts";
 import {
@@ -33,6 +33,8 @@ export interface ScoreControllerParams {
   readonly audioCurrentTime: () => number;
   readonly screenHeight: number;
   readonly onClearLiveForSessionChange?: () => void;
+  readonly getInputOptions?: () => ScoreInputOptions;
+  readonly isAutoNoteTarget?: (noteId: number) => boolean;
 }
 
 export interface ScoreController {
@@ -75,6 +77,9 @@ export interface ScoreController {
   readonly handleReleasedPitch: (pitch: number) => void;
   readonly clearWrongFeedback: () => void;
   readonly dispatch: React.Dispatch<AppAction>;
+  readonly sessionRunId: number;
+  readonly getSessionNow: () => ScoreSessionState;
+  readonly advanceAutoGroup: () => void;
 }
 
 export function useScoreController(params: ScoreControllerParams): ScoreController {
@@ -98,6 +103,8 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
 
   const [session, setSession] = useState<ScoreSessionState>(() => createScoreSession([], FollowMode.Free));
   const sessionRef = useRef(session);
+  const [sessionRunId, setSessionRunId] = useState(0);
+  const getSessionNow = useCallback((): ScoreSessionState => sessionRef.current, []);
 
   const updateSession = (next: ScoreSessionState): void => {
     sessionRef.current = next;
@@ -186,6 +193,7 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
       dispatch({ type: AppActionType.LoadScore });
       dispatch({ type: AppActionType.StopScore });
     }
+    setSessionRunId((value) => value + 1);
     updateSession(nextSession);
   };
 
@@ -280,6 +288,9 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     const next = cur.status === ScoreTransportStatus.Paused
       ? resumeScoreSession(cur)
       : startScoreSession({ ...cur, mode: st.followMode });
+    if (cur.status === ScoreTransportStatus.Stopped) {
+      setSessionRunId((value) => value + 1);
+    }
     updateSession(next);
     dispatch({ type: cur.status === ScoreTransportStatus.Paused ? AppActionType.ResumeScore : AppActionType.StartScore });
   }, []);
@@ -301,6 +312,7 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     heldTargetRef.current = new Set();
     setHeldTargetPitches(new Set());
     clearWrongFeedback();
+    setSessionRunId((value) => value + 1);
     updateSession(next);
     dispatch({ type: AppActionType.StartScore });
   }, [clearWrongFeedback]);
@@ -314,6 +326,7 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     const cur = sessionRef.current;
     const currentGroup = getCurrentTargetGroup(cur, groupsRef.current);
     const position = currentGroup?.start ?? cur.position;
+    setSessionRunId((value) => value + 1);
     updateSession({ ...cur, mode, position });
     heldTargetRef.current = new Set();
     setHeldTargetPitches(new Set());
@@ -329,9 +342,27 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     }
   }, []);
 
+  const commitInputAdvance = useCallback((cur: ScoreSessionState, result: ScoreInputResult) => {
+    const advanced = commitScoreAdvance(cur, groupsRef.current, result);
+    heldTargetRef.current = new Set();
+    setHeldTargetPitches(new Set());
+    clearWrongFeedback();
+    if (result.finished || advanced.status === ScoreTransportStatus.Stopped) {
+      updateSession(stopScoreSession(advanced));
+      dispatch({ type: AppActionType.StopScore });
+    } else {
+      updateSession(advanced);
+    }
+  }, [clearWrongFeedback]);
+
   const handleStruckPitch = useCallback((pitch: number) => {
     const cur = sessionRef.current;
     if (cur.status !== ScoreTransportStatus.Playing || cur.mode !== FollowMode.Wait) {
+      return;
+    }
+    const options: ScoreInputOptions = paramsRef.current.getInputOptions?.() ?? {};
+    if (options.requiredNoteIds !== undefined && options.requiredNoteIds.size === 0) {
+      // 当前目标全部由系统自动完成，不由用户按键推进或判错。
       return;
     }
     const nextHeld = new Set(heldTargetRef.current);
@@ -339,27 +370,32 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     heldTargetRef.current = nextHeld;
     setHeldTargetPitches(nextHeld);
 
-    const result = applyScoreInput(cur, groupsRef.current, [...nextHeld]);
+    const result = applyScoreInput(cur, groupsRef.current, [...nextHeld], options);
     if (result.wrongPitch) {
       setWrongCard({
         title: `按错了 ${midiToNoteName(pitch)}`,
-        lines: ["非目标音符可正常发声，但等待模式不会前进", "请按亮起的琥珀色目标键"],
+        lines: ["非目标音符可正常发声，但等待模式不会前进", "请按亮起的琥珀色用户目标键"],
       });
       scheduleWrongClear(pitch);
     }
     if (result.advanced) {
-      const advanced = commitScoreAdvance(cur, groupsRef.current, result);
-      heldTargetRef.current = new Set();
-      setHeldTargetPitches(new Set());
-      clearWrongFeedback();
-      if (result.finished || advanced.status === ScoreTransportStatus.Stopped) {
-        updateSession(stopScoreSession(advanced));
-        dispatch({ type: AppActionType.StopScore });
-      } else {
-        updateSession(advanced);
-      }
+      commitInputAdvance(cur, result);
     }
-  }, [clearWrongFeedback]);
+  }, [commitInputAdvance]);
+
+  const advanceAutoGroup = useCallback((): void => {
+    const cur = sessionRef.current;
+    if (cur.status !== ScoreTransportStatus.Playing || cur.mode !== FollowMode.Wait) {
+      return;
+    }
+    const result = applyScoreInput(cur, groupsRef.current, [], {
+      requiredNoteIds: new Set(),
+      autoCompletedNoteIds: new Set(),
+    });
+    if (result.advanced) {
+      commitInputAdvance(cur, result);
+    }
+  }, [commitInputAdvance]);
 
   // 自由跟弹时钟：按音频时钟推进；UI 文本按 80ms 节流同步，Canvas 每帧读 frameRef。
   const lastTickTimeRef = useRef<number | null>(null);
@@ -426,7 +462,11 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
         }
         let kind: FallingNoteItem["kind"] = "upcoming";
         if (currentGroup !== null && currentGroup.notes.some((target) => target.id === note.id)) {
-          kind = heldTargetRef.current.has(note.pitch) ? "hit" : "target";
+          if (paramsRef.current.isAutoNoteTarget?.(note.id)) {
+            kind = "auto";
+          } else {
+            kind = heldTargetRef.current.has(note.pitch) ? "hit" : "target";
+          }
         }
         notes.push({ id: note.id, pitch: note.pitch, start: note.start, end: note.end, kind });
       }
@@ -530,5 +570,8 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     handleReleasedPitch,
     clearWrongFeedback,
     dispatch,
+    sessionRunId,
+    getSessionNow,
+    advanceAutoGroup,
   };
 }
