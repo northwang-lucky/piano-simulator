@@ -11,8 +11,7 @@ export enum ModalKind {
   ParseError = "parseError",
   Assist = "assist",
   Mapping = "mapping",
-  LibraryPlaceholder = "libraryPlaceholder",
-  RecordPlaceholder = "recordPlaceholder",
+  Library = "library",
 }
 
 export type HintTone = "info" | "warn" | "record";

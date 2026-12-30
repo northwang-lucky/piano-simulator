@@ -4,22 +4,23 @@ import type { LoadedSampleSet } from "../../audio/index.ts";
 
 type AudioContextConstructor = new (contextOptions?: AudioContextOptions) => AudioContext;
 
-// 采样二进制请求缓存：避免开发模式 StrictMode 双挂载重复下载同一批自托管 Ogg。
+// 采样原始字节缓存：避免开发模式 StrictMode 双挂载重复下载同一批自托管 Ogg。
+// decodeAudioData 会 detach 传入的 ArrayBuffer，因此每次返回 slice(0) 副本，失败时不缓存拒绝态。
 const sampleBytesCache = new Map<string, Promise<ArrayBuffer>>();
 
 function cachedSampleFetcher(url: string): Promise<ArrayBuffer> {
-  const existing = sampleBytesCache.get(url);
-  if (existing !== undefined) {
-    return existing;
+  let pending = sampleBytesCache.get(url);
+  if (pending === undefined) {
+    pending = fetch(url).then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`采样加载失败：${url}（HTTP ${response.status}）`);
+      }
+      return response.arrayBuffer();
+    });
+    sampleBytesCache.set(url, pending);
+    pending.catch(() => sampleBytesCache.delete(url));
   }
-  const pending = fetch(url).then(async (response) => {
-    if (!response.ok) {
-      throw new Error(`采样加载失败：${url}（HTTP ${response.status}）`);
-    }
-    return response.arrayBuffer();
-  });
-  sampleBytesCache.set(url, pending);
-  return pending;
+  return pending.then((bytes) => bytes.slice(0));
 }
 
 function resolveAudioContextConstructor(): AudioContextConstructor | null {

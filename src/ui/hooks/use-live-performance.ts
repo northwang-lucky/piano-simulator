@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import {
-  EventType, Hand, SustainMode, computeEffectiveSustain, manualOctaveStep, resolveCodeToHandPitch,
+  Hand, SustainMode, computeEffectiveSustain, manualOctaveStep, resolveCodeToHandPitch,
 } from "../../core/index.ts";
-import type { RecordEvent, SavedMapping, RuntimeAlignment } from "../../core/index.ts";
+import type { SavedMapping, RuntimeAlignment } from "../../core/index.ts";
 import { KeyboardInputController, PointerInputController } from "../../input/index.ts";
 import type { PianoAudioController } from "./use-piano-audio.ts";
 
@@ -13,7 +13,15 @@ const FIRST_LIVE_NOTE_ID = 100000;
 interface InternalVoice {
   readonly pitch: number;
   readonly noteId: number;
+  readonly velocity: number;
   sounding: boolean;
+}
+
+export interface LiveVoiceEvent {
+  readonly action: "on" | "off";
+  readonly voiceId: number;
+  readonly pitch: number;
+  readonly velocity: number;
 }
 
 export interface LivePerformanceParams {
@@ -24,7 +32,8 @@ export interface LivePerformanceParams {
   readonly audio: PianoAudioController;
   readonly isPlayBlocked: () => boolean;
   readonly shouldSuppressKeyboard: () => boolean;
-  readonly onLiveNoteEvent?: (event: RecordEvent) => void;
+  readonly onLiveVoice?: (event: LiveVoiceEvent) => void;
+  readonly onPedalChange?: (down: boolean) => void;
   readonly resolvePressPitch?: (code: string, defaultPitch: number, hand: Hand) => number;
   readonly onNoteStruck?: (pitch: number) => void;
   readonly onKeyReleased?: (pitch: number) => void;
@@ -70,10 +79,15 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
 
   // 延音模式或手动空格变化时，通过 core 的叠加函数同步引擎踏板。
   const { setEnginePedal } = audio;
+  const liveBlocked = params.isPlayBlocked();
   useEffect(() => {
     const nextPedal = computeEffectiveSustain({ manualPedal, mode: sustainMode, scorePedal: false });
-    setEnginePedal(nextPedal);
-  }, [manualPedal, sustainMode, setEnginePedal, audio.samplesReady]);
+    // 回放与导出锁定期间引擎踏板由回放调度器独占；解锁后恢复现场踏板状态。
+    if (!paramsRef.current.isPlayBlocked()) {
+      setEnginePedal(nextPedal);
+    }
+    paramsRef.current.onPedalChange?.(nextPedal);
+  }, [manualPedal, sustainMode, setEnginePedal, audio.samplesReady, liveBlocked]);
 
   // 采样就绪后，只补发尚未送入引擎、且仍按住的现场音符（用 sounding 标记防重复）。
   useEffect(() => {
@@ -104,28 +118,23 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
       engine.noteOff({ pitch: voice.pitch, noteId: voice.noteId });
     }
     voice.sounding = false;
+    paramsRef.current.onLiveVoice?.({ action: "off", voiceId: voice.noteId, pitch: voice.pitch, velocity: 0 });
     paramsRef.current.onKeyReleased?.(voice.pitch);
   };
 
   const startPitch = (pitch: number): InternalVoice => {
     const p = paramsRef.current;
     const engine = p.audio.engineRef.current;
-    const contextTime = p.audio.contextRef.current?.currentTime ?? 0;
     const voice: InternalVoice = {
       pitch,
       noteId: nextNoteIdRef.current++,
+      velocity: DEFAULT_VELOCITY,
       sounding: engine !== null,
     };
     if (engine !== null) {
       engine.noteOn({ pitch, velocity: DEFAULT_VELOCITY, noteId: voice.noteId });
     }
-    p.onLiveNoteEvent?.({
-      time: contextTime,
-      type: EventType.NoteOn,
-      pitch,
-      velocity: DEFAULT_VELOCITY,
-      noteId: voice.noteId,
-    });
+    p.onLiveVoice?.({ action: "on", voiceId: voice.noteId, pitch, velocity: DEFAULT_VELOCITY });
     p.onNoteStruck?.(pitch);
     return voice;
   };
@@ -173,13 +182,9 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
       }
       manualPedalRef.current = pressed;
       setManualPedal(pressed);
-      p.onLiveNoteEvent?.({
-        time: p.audio.contextRef.current?.currentTime ?? 0,
-        type: pressed ? EventType.PedalDown : EventType.PedalUp,
-      });
       return;
     }
-    if (!pressed) {
+    if (!pressed || p.isPlayBlocked()) {
       return;
     }
     if (code === "KeyQ" || code === "KeyE") {

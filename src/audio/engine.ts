@@ -123,6 +123,12 @@ export class PianoAudioEngine {
     return this.pedalDown;
   }
 
+  /** 重建已松开但仍受延音的 voice：按剩余衰减时间释放并移出活跃列表。 */
+  applyDecay(voice: PianoVoice, when: number, remainingSeconds: number): void {
+    voice.release(when, remainingSeconds);
+    this.removeVoice(voice);
+  }
+
   private crossfadeSamePitch(pitch: number, when: number): void {
     for (const voice of [...this.voices]) {
       if (voice.pitch === pitch) {

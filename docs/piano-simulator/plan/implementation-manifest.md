@@ -95,3 +95,32 @@
   - 采样总字节 9,820,933，解码时长 2.80–25.37 秒；证据 `/tmp/piano-samples-verify-report.json`。
   - 生产构建预览 `vite preview` 下 60/60 个 `.ogg` 资源返回 `200:audio/ogg`。
 - 命令与退出码：`npm run typecheck` = 0；`npm test` = 0（12 个文件、58 条用例）；`npm run build` = 0（无警告，产出 60 个 Ogg 资源）；`node /tmp/piano-samples-verify.mjs` = 0。
+
+## 8. 阶段 C 实现补充（非 UI 逻辑）
+
+- MP3 依赖已按许可核验接入：`wasm-media-encoders@0.7.0`（包级 MIT，内嵌 `wasm/mp3.wasm` 为 LAME 3.100 / LGPL-2.0），传递依赖 `@swc/helpers@0.5.24`（Apache-2.0）。`package-lock.json` 已更新；`src/assets/mp3.wasm`（132,999 字节）与 `src/assets/mp3-wasm.ts` 自托管，使用 `createEncoder("audio/mpeg", wasmBytes)`，不使用内嵌 base64 的 `createMp3Encoder()` 或 UMD 默认外链。
+- 录制：`src/audio/recorder.ts` 按实际音频时钟记录音符与踏板事件，停止时加 1.5 秒尾音，识别空白录制；`src/app/recording/recording-session.ts` 生成默认命名与紧凑事件序列化。
+- 存储：`src/storage/database.ts` 实现 IndexedDB `records`、`events` 双对象存储，同一读写事务内重校验 50 条与 50 MB，覆盖已用空间估算、损坏记录识别、重命名、删除、`versionchange` 关闭旧连接、多标签页并发与持久化请求。
+- 回放：`src/app/replay/replay-clock.ts` 用锚点与音频时钟计算位置；`src/audio/replay-scheduler.ts` 统一用 `reconstructAt` 恢复按住音、延音音、样本内偏移与踏板状态，只读已保存事件，不重算辅助功能。
+- 导出：`src/export/` 提供 WAV 16 位立体声封装、20–60 秒分片计划（100 ms 分析前导）、主线程 `OfflineAudioContext` 分片渲染、Worker 增量编码（WAV 与 MP3 共享同一 PCM）、取消与资源清理。
+
+### 阶段 C 验证结果
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `npm run typecheck`（`tsc --noEmit`） | 0 | 无报错 |
+| `npm test`（`vitest run`） | 0 | 16 个测试文件、71 条用例全部通过 |
+| `npm run build`（`vite build`） | 0 | 无警告，60 个 Ogg 资源正常产出 |
+| `node /tmp/piano-mp3-verify.mjs`（真实 Chromium CDP） | 0 | 自托管 `mp3.wasm` HTTP 200、132,999 字节；`createEncoder("audio/mpeg", wasmBytes)` 成功编码 23,616 字节 MP3（帧头 FF FB）；外部请求 0 |
+| 标准应用构建探针 `/tmp/vite-export-probe2.config.mjs` | 0 | 产出 `encoder-worker-*.js` 与 `mp3-*.wasm`，均为自托管 |
+
+阶段 C 未执行 Git 暂存、提交或推送。前端接入时可直接从 `src/export/index.ts` 引入 `exportRecording`，Vite 会自动打包 Worker 与自托管 WASM。
+
+## 9. 编码 Worker 消息竞态修复
+
+- 根因：`src/export/encoder-worker.ts` 的每个 `onmessage` 各自启动异步任务，`createEncoder` 等待期间后续 Chunk 已进入 `encodeMp3Chunk`，触发「MP3 编码器尚未初始化」。
+- 修复：Init、Chunk、Finish 统一进入严格串行 Promise 队列，上一条处理完成后才处理下一条；失败时上报 Error、清空编码器并忽略后续消息。
+- 回归测试：`tests/unit/encoder-worker-race.test.ts` 人为延迟 `createEncoder`，立即连续发送 Init、两个 Chunk 与 Finish，验证顺序为 `createEncoder → configure → encode → encode → finalize`，且 Init 失败时错误上报并清理。
+- 验证结果：
+  - `npm run typecheck` = 0；`npm test` = 0（17 个文件、73 条用例）；`npm run build` = 0（无警告）。
+  - `node /tmp/piano-stagec-verify.mjs`（真实 Chromium CDP，38 项）= 0，38/38 通过；MP3 真实落盘 63,936 字节且帧头有效，外部网络请求 0，未捕获异常与 console.error 均为 0。报告见 `/tmp/piano-stagec-verify-report.json`。

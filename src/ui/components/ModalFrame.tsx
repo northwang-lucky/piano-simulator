@@ -11,13 +11,14 @@ export interface ModalFrameProps {
   readonly children: ReactNode;
   readonly ariaLabel?: string;
   readonly contentScrollable?: boolean;
+  readonly zIndex?: number;
 }
 
 /** 通用模态面板：压暗层、胡桃木底、黄铜细边、标题/副标题、分隔线与底部按钮栏（对齐 panel.js）。 */
 export function ModalFrame(props: ModalFrameProps) {
   const {
     width, height, title, subtitle, scrimOpacity, onScrimClick,
-    footer, children, ariaLabel, contentScrollable = false,
+    footer, children, ariaLabel, contentScrollable = false, zIndex,
   } = props;
   const hasSubtitle = subtitle !== undefined && subtitle.length > 0;
   const panelH = Math.min(height, window.innerHeight - 24);
@@ -28,7 +29,10 @@ export function ModalFrame(props: ModalFrameProps) {
   return (
     <div
       className="modal-scrim"
-      style={scrimOpacity !== undefined ? { background: `rgba(0, 0, 0, ${scrimOpacity})` } : undefined}
+      style={{
+        ...(scrimOpacity !== undefined ? { background: `rgba(0, 0, 0, ${scrimOpacity})` } : {}),
+        ...(zIndex !== undefined ? { zIndex } : {}),
+      }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && onScrimClick !== undefined) {
           onScrimClick();

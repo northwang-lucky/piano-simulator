@@ -6,7 +6,7 @@ import {
   applyScoreInput, commitScoreAdvance, createInitialAppState, getActionAvailability, getCurrentTargetGroup,
   reduceAppState, restartScoreSession, resumeScoreSession, startScoreSession, stopScoreSession,
 } from "../../app/index.ts";
-import type { AppState, ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
+import type { AppAction, AppState, ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
 import { parseScoreFile } from "../../parsers/index.ts";
 import type { ScoreParseError, UnifiedScore } from "../../parsers/index.ts";
 import {
@@ -74,6 +74,7 @@ export interface ScoreController {
   readonly handleStruckPitch: (pitch: number) => void;
   readonly handleReleasedPitch: (pitch: number) => void;
   readonly clearWrongFeedback: () => void;
+  readonly dispatch: React.Dispatch<AppAction>;
 }
 
 export function useScoreController(params: ScoreControllerParams): ScoreController {
@@ -528,5 +529,6 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     handleStruckPitch,
     handleReleasedPitch,
     clearWrongFeedback,
+    dispatch,
   };
 }

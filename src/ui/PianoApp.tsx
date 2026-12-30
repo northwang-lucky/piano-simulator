@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "./styles/studio.css";
 import {
-  Hand, MIDI_MAX, MIDI_MIN, SustainMode, getEffectiveWindow,
-  midiToNoteName, resolvePitchToCode,
+  Hand, MIDI_MAX, MIDI_MIN, SustainMode, getEffectiveWindow, midiToNoteName, resolvePitchToCode,
 } from "../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../core/index.ts";
 import { FollowMode, ScoreTransportStatus } from "../app/index.ts";
@@ -9,8 +9,13 @@ import { loadMappingPreferences, saveMappingPreferences } from "../storage/index
 import { useWindowSize } from "./hooks/use-window-size.ts";
 import { usePianoAudio } from "./hooks/use-piano-audio.ts";
 import { useLivePerformance } from "./hooks/use-live-performance.ts";
+import type { LiveVoiceEvent } from "./hooks/use-live-performance.ts";
 import { useScoreController } from "./hooks/use-score-controller.ts";
-import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, computeWindowLayout } from "./model/layout.ts";
+import { useRecordingDb } from "./hooks/use-recording-db.ts";
+import { useRecorderFlow } from "./hooks/use-recorder-flow.ts";
+import { useReplayController } from "./hooks/use-replay-controller.ts";
+import { useRecordLibrary } from "./hooks/use-record-library.ts";
+import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, computeWindowLayout, formatTimeSeconds } from "./model/layout.ts";
 import { codeToShortLabel, doWindowsOverlap, handWindowRangeText } from "./model/labels.ts";
 import { ModalKind } from "./model/types.ts";
 import type { AssistSettingsState, KeyVisualState, ScreenHintCard } from "./model/types.ts";
@@ -19,6 +24,7 @@ import { PianoKeyboard } from "./components/PianoKeyboard.tsx";
 import { ScoreScreen } from "./components/ScoreScreen.tsx";
 import { AssistStatusBar } from "./components/AssistStatusBar.tsx";
 import type { AssistStatusItem } from "./components/AssistStatusBar.tsx";
+import { StageCOverlays } from "./components/StageCOverlays.tsx";
 import { ImportScorePanel } from "./panels/ImportScorePanel.tsx";
 import { TrackSelectPanel } from "./panels/TrackSelectPanel.tsx";
 import { SplitPointPanel } from "./panels/SplitPointPanel.tsx";
@@ -26,7 +32,6 @@ import { RemoveScorePanel } from "./panels/RemoveScorePanel.tsx";
 import { ParseErrorPanel } from "./panels/ParseErrorPanel.tsx";
 import { AssistPanel } from "./panels/AssistPanel.tsx";
 import { MappingPanel } from "./panels/MappingPanel.tsx";
-import { StageCPlaceholderPanel } from "./panels/StageCPlaceholderPanel.tsx";
 import { WindowTooSmallScreen } from "./screens/WindowTooSmallScreen.tsx";
 import { AudioBlockedScreen } from "./screens/AudioBlockedScreen.tsx";
 import { MiniButton } from "./components/PanelControls.tsx";
@@ -44,7 +49,7 @@ const OVERLAP_HINT_CARD: ScreenHintCard = {
   tone: "info",
 };
 
-/** 钢琴模拟器前端主入口：组装 core/app/audio/input/storage 接口与 r20 界面。 */
+/** 钢琴模拟器前端主入口：组装 core/app/audio/storage/export 接口与 r20 界面。 */
 export function PianoApp() {
   const windowSize = useWindowSize();
   const layout = computeWindowLayout(windowSize.width, windowSize.height);
@@ -63,6 +68,11 @@ export function PianoApp() {
     onReleased: (_pitch: number) => undefined as void,
     releaseAll: () => undefined as void,
   });
+  const voiceBridgeRef = useRef({
+    onVoice: (_event: LiveVoiceEvent) => undefined as void,
+    onPedal: (_down: boolean) => undefined as void,
+  });
+  const openLibraryBridgeRef = useRef((): void => undefined);
   const playBlockedRef = useRef(false);
   const captureActiveRef = useRef(false);
 
@@ -71,9 +81,12 @@ export function PianoApp() {
     screenHeight: layout.screenH,
     onClearLiveForSessionChange: () => liveBridgeRef.current.releaseAll(),
   });
+  const dbCtl = useRecordingDb();
 
   const windowTooSmall = windowSize.width < MIN_WINDOW_WIDTH || windowSize.height < MIN_WINDOW_HEIGHT;
   playBlockedRef.current = score.appState.replayActive || score.appState.exporting || windowTooSmall || !audio.audioSupported;
+  const appStateRef = useRef(score.appState);
+  appStateRef.current = score.appState;
 
   const handleMappingChange = useCallback((next: SavedMapping) => {
     setMapping(next);
@@ -99,8 +112,40 @@ export function PianoApp() {
     audio,
     isPlayBlocked: handleIsPlayBlocked,
     shouldSuppressKeyboard: handleShouldSuppressKeyboard,
+    onLiveVoice: (event) => voiceBridgeRef.current.onVoice(event),
+    onPedalChange: (down) => voiceBridgeRef.current.onPedal(down),
     onNoteStruck: (pitch) => liveBridgeRef.current.onStruck(pitch),
     onKeyReleased: (pitch) => liveBridgeRef.current.onReleased(pitch),
+  });
+
+  const recorder = useRecorderFlow({
+    audio,
+    appState: score.appState,
+    dispatch: score.dispatch,
+    dbCtl,
+    getScoreDisplayName: () => score.loadedScore?.displayName ?? "",
+    releaseLiveNotes: () => liveBridgeRef.current.releaseAll(),
+    onSavedOpenLibrary: () => openLibraryBridgeRef.current(),
+  });
+
+  const replay = useReplayController({
+    audio,
+    getAppState: () => appStateRef.current,
+    dispatch: score.dispatch,
+    dbCtl,
+    releaseLive: () => liveBridgeRef.current.releaseAll(),
+    closeLibrary: () => score.closeModal(),
+  });
+
+  const library = useRecordLibrary({
+    appState: score.appState,
+    dispatch: score.dispatch,
+    audio,
+    dbCtl,
+    replay,
+    openLibraryModal: () => score.openModal(ModalKind.Library),
+    closeLibraryModal: () => score.closeModal(),
+    startRecording: recorder.startRecording,
   });
 
   useEffect(() => {
@@ -116,9 +161,23 @@ export function PianoApp() {
     };
   }, [score.handleStruckPitch, score.handleReleasedPitch, score.externalCard, score.setExternalCard, live.releaseAllLive]);
 
-  // 失焦提示条（设计 A-15）：提示数秒后自动消失，弹奏时立即消失。
+  useEffect(() => {
+    voiceBridgeRef.current = {
+      onVoice: recorder.handleLiveVoice,
+      onPedal: recorder.handlePedalChange,
+    };
+  }, [recorder.handleLiveVoice, recorder.handlePedalChange]);
+
+  useEffect(() => {
+    openLibraryBridgeRef.current = library.openLibrary;
+  }, [library.openLibrary]);
+
+  // 失焦提示条（设计 A-15）：回放中不弹提示条，避免压盖回放控制。
   useEffect(() => {
     if (live.blurNoticeAt === 0) {
+      return;
+    }
+    if (appStateRef.current.replayActive) {
       return;
     }
     score.setExternalCard({
@@ -154,8 +213,15 @@ export function PianoApp() {
     return map;
   }, [mapping]);
 
+  const replayActiveView = replay.screenView;
   const statesByPitch = useMemo(() => {
     const map = new Map<number, KeyVisualState>();
+    if (replayActiveView !== null) {
+      for (const pitch of replay.pressedPitches) {
+        map.set(pitch, "down");
+      }
+      return map;
+    }
     const currentGroup = score.groups[score.session.targetIndex];
     const showTarget = score.loadedScore !== null
       && score.session.status !== ScoreTransportStatus.Stopped
@@ -180,16 +246,49 @@ export function PianoApp() {
       }
     }
     return map;
-  }, [score.groups, score.session, score.loadedScore, live.livePitches, score.wrongPitches]);
+  }, [replayActiveView, replay.pressedPitches, score.groups, score.session, score.loadedScore, live.livePitches, score.wrongPitches]);
 
   const hintCard: ScreenHintCard | null = useMemo(() => {
+    if (replayActiveView !== null) {
+      if (replayActiveView.statusLabel === "回放中") {
+        return {
+          title: "回放中",
+          lines: [
+            `录音：${replayActiveView.name}`,
+            "键盘和鼠标演奏已停用，曲谱与演奏控件已锁定",
+            "停止回放后恢复",
+          ],
+          tone: "info",
+        };
+      }
+      return {
+        title: "已暂停",
+        lines: [
+          `录音：${replayActiveView.name}`,
+          `停在 ${formatTimeSeconds(replay.positionSeconds)}，点「续播」继续`,
+          "键盘和鼠标演奏已停用，停止回放后恢复",
+        ],
+        tone: "info",
+      };
+    }
     if (overlap && score.externalCard === null && score.wrongPitches.size === 0) {
       return OVERLAP_HINT_CARD;
     }
     return score.summary.hintCard;
-  }, [overlap, score.externalCard, score.wrongPitches, score.summary.hintCard]);
+  }, [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches, score.summary.hintCard]);
 
   const statusItems = useMemo<readonly AssistStatusItem[]>(() => {
+    if (replayActiveView !== null) {
+      const pedal = replay.pedalDown;
+      return [
+        { key: "manualPedal", label: `录音 手动踏板 ${pedal ? "已踩下" : "未踩下"}`, hint: "来自录音事件", on: pedal },
+        { key: "transpose", label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
+        { key: "sustainMode", label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
+        { key: "autoBlack", label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
+        { key: "autoReplace", label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
+        { key: "sustainHold", label: pedal ? "录音 延音保持中" : "录音 延音未保持", on: pedal },
+      ];
+    }
     const sustainLabel = assistSettings.sustainMode === SustainMode.Sustained
       ? "持续延音"
       : assistSettings.sustainMode === SustainMode.Score
@@ -203,7 +302,7 @@ export function PianoApp() {
       { key: "autoReplace", label: "超范围自动代弹", hint: assistSettings.autoReplace ? "开启" : "关闭", on: assistSettings.autoReplace },
       { key: "sustainHold", label: live.effectivePedal ? "延音保持中" : "延音未保持", on: live.effectivePedal },
     ];
-  }, [assistSettings, live.manualPedal, live.effectivePedal]);
+  }, [replayActiveView, replay.pedalDown, assistSettings, live.manualPedal, live.effectivePedal]);
 
   if (!audio.audioSupported) {
     return <AudioBlockedScreen onRedetect={audio.redetectAudio} />;
@@ -215,28 +314,36 @@ export function PianoApp() {
   const { appState, session } = score;
   const barHintFull = appState.replayActive
     ? "回放中：曲谱与演奏控件已锁定，停止回放后恢复"
-    : score.wrongPitches.size > 0
-      ? "按错了：曲谱不前进，请按目标音"
-      : score.loadedScore === null
-        ? "还没有曲谱：点「更换曲谱」导入文件或选内置示例"
-        : session.mode === FollowMode.Wait
-          ? "等待模式：按对全部目标音，曲谱才前进"
-          : session.status === ScoreTransportStatus.Playing
-            ? "自由跟弹：按提示演奏，曲谱不会等待"
-            : session.status === ScoreTransportStatus.Paused
-              ? "已暂停：曲谱停在当前进度，点「继续」接着演奏"
-              : "已加载曲谱：点「开始」开始跟弹，或直接弹奏键盘";
+    : appState.recordingActive
+      ? "正在现场录制：再次点击录制按钮结束并命名保存"
+      : library.exporting
+        ? "正在导出音频文件，可稍候或取消导出"
+        : score.wrongPitches.size > 0
+          ? "按错了：曲谱不前进，请按目标音"
+          : score.loadedScore === null
+            ? "还没有曲谱：点「更换曲谱」导入文件或选内置示例"
+            : session.mode === FollowMode.Wait
+              ? "等待模式：按对全部目标音，曲谱才前进"
+              : session.status === ScoreTransportStatus.Playing
+                ? "自由跟弹：按提示演奏，曲谱不会等待"
+                : session.status === ScoreTransportStatus.Paused
+                  ? "已暂停：曲谱停在当前进度，点「继续」接着演奏"
+                  : "已加载曲谱：点「开始」开始跟弹，或直接弹奏键盘";
   const barHintShort = appState.replayActive
     ? "回放中 · 控件锁定"
-    : score.wrongPitches.size > 0
-      ? "按错不前进"
-      : score.loadedScore === null
-        ? "未加载曲谱"
-        : session.mode === FollowMode.Wait
-          ? "等待目标音"
-          : session.status === ScoreTransportStatus.Playing
-            ? "自由跟弹中"
-            : "曲谱未在播放";
+    : appState.recordingActive
+      ? "录制中"
+      : library.exporting
+        ? "导出中"
+        : score.wrongPitches.size > 0
+          ? "按错不前进"
+          : score.loadedScore === null
+            ? "未加载曲谱"
+            : session.mode === FollowMode.Wait
+              ? "等待目标音"
+              : session.status === ScoreTransportStatus.Playing
+                ? "自由跟弹中"
+                : "曲谱未在播放";
 
   const showAudioToast = (audio.loadError !== null && dismissedLoadError !== audio.loadError) || audio.resumeError !== null;
   const audioToastText = audio.loadError ?? audio.resumeError;
@@ -259,6 +366,13 @@ export function PianoApp() {
       data-right-window={rightRangeText}
       data-total-notes={String(score.timedNotes.length)}
       data-live-voice-count={String(live.livePitches.size)}
+      data-recording-active={String(appState.recordingActive)}
+      data-pending-recording={String(appState.hasPendingRecording)}
+      data-replay-active={String(appState.replayActive)}
+      data-replay-position={replay.positionSeconds.toFixed(3)}
+      data-exporting={String(library.exporting)}
+      data-record-count={String(dbCtl.usage.recordCount)}
+      data-used-bytes={String(dbCtl.usage.totalBytes)}
     >
       <ScoreScreen
         layout={layout}
@@ -270,11 +384,14 @@ export function PianoApp() {
         splitLabel={score.loadedScore !== null ? `分割点 ${midiToNoteName(score.loadedScore.splitMidi)}` : undefined}
         onOpenSplit={score.openSplitFromMain}
         splitDisabled={appState.recordingActive || appState.replayActive}
-        statusNote={!audio.samplesReady
-          ? `正在加载自托管钢琴采样 ${audio.loadProgress?.loaded ?? 0}/${audio.loadProgress?.total ?? 60}…`
-          : audio.contextState !== "running" && audio.loadError === null
-            ? "点击琴键或按电脑键即可开启声音"
-            : null}
+        statusNote={audio.loadError !== null
+          ? null
+          : !audio.samplesReady
+            ? `正在加载自托管钢琴采样 ${audio.loadProgress?.loaded ?? 0}/${audio.loadProgress?.total ?? 60}…`
+            : audio.contextState !== "running"
+              ? "点击琴键或按电脑键即可开启声音"
+              : null}
+        playback={replay.screenView}
       />
 
       <ControlBars
@@ -293,6 +410,10 @@ export function PianoApp() {
         hintFull={barHintFull}
         hintShort={barHintShort}
         assist={assistSettings}
+        recordingActive={appState.recordingActive}
+        recordingSeconds={recorder.recordingSeconds}
+        onToggleRecording={recorder.toggleRecording}
+        onOpenLibrary={library.openLibrary}
         onOpenModal={score.openModal}
         onRequestRemoveScore={score.requestRemoveScore}
         onStartOrResume={score.startOrResumeScore}
@@ -402,13 +523,15 @@ export function PianoApp() {
         />
       )}
 
-      {score.modal === ModalKind.LibraryPlaceholder && (
-        <StageCPlaceholderPanel mode="library" onClose={score.closeModal} />
-      )}
-
-      {score.modal === ModalKind.RecordPlaceholder && (
-        <StageCPlaceholderPanel mode="record" onClose={score.closeModal} />
-      )}
+      <StageCOverlays
+        appState={appState}
+        modal={score.modal}
+        dbCtl={dbCtl}
+        recorder={recorder}
+        replay={replay}
+        library={library}
+        onOpenLibraryModal={() => score.openModal(ModalKind.Library)}
+      />
     </div>
   );
 }

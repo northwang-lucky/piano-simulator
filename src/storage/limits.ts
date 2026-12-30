@@ -10,6 +10,7 @@ import {
 
 // 录音元数据与容量保护：条数与总字节数统一按实际序列化结果的 UTF-8 字节计算。
 
+export { MAX_RECORD_NAME_LENGTH };
 export const STORAGE_MAX_RECORD_COUNT = MAX_RECORD_COUNT;
 export const STORAGE_MAX_TOTAL_BYTES = MAX_TOTAL_BYTES;
 export const STORAGE_FORMAT_VERSION = RECORD_FORMAT_VERSION;

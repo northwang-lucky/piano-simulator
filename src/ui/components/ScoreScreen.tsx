@@ -4,6 +4,8 @@ import type { KeyTable, WindowLayout } from "../model/layout.ts";
 import { buildKeyTable, HINT_CARD_Y } from "../model/layout.ts";
 import type { ScreenHintCard } from "../model/types.ts";
 import { MiniButton } from "./PanelControls.tsx";
+import { ReplayStagePlayer } from "./ReplayStagePlayer.tsx";
+import type { ReplayScreenView } from "./ReplayStagePlayer.tsx";
 
 export type CanvasNoteKind = "target" | "hit" | "miss" | "auto" | "upcoming";
 
@@ -36,6 +38,7 @@ export interface ScoreScreenProps {
   readonly onOpenSplit?: () => void;
   readonly splitDisabled?: boolean;
   readonly statusNote?: string | null;
+  readonly playback?: ReplayScreenView | null;
 }
 
 const NOTE_COLORS: Record<CanvasNoteKind, { color: string; alpha: number }> = {
@@ -51,6 +54,7 @@ function drawFallingFrame(
   layout: WindowLayout,
   table: KeyTable,
   frame: ScreenCanvasFrame,
+  playbackMode: boolean,
 ): void {
   const ctx = canvas.getContext("2d");
   if (ctx === null) {
@@ -66,6 +70,10 @@ function drawFallingFrame(
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, layout.keysW, layout.screenH);
+  if (playbackMode) {
+    ctx.restore();
+    return;
+  }
 
   // 背景参考网格线与 C 音竖向参考线（对齐 layout.js screenContent）。
   ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
@@ -137,17 +145,19 @@ function drawFallingFrame(
 }
 
 export function ScoreScreen(props: ScoreScreenProps) {
-  const { layout, infoLine, targetLine, modeLine, hintCard, frameRef, splitLabel, onOpenSplit, splitDisabled, statusNote } = props;
+  const { layout, infoLine, targetLine, modeLine, hintCard, frameRef, splitLabel, onOpenSplit, splitDisabled, statusNote, playback } = props;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tableRef = useRef<KeyTable>(buildKeyTable(layout.whiteW, layout.blackW));
   tableRef.current = buildKeyTable(layout.whiteW, layout.blackW);
+  const playbackRef = useRef<ReplayScreenView | null | undefined>(playback);
+  playbackRef.current = playback;
 
   useEffect(() => {
     let raf = 0;
     const tick = (): void => {
       const canvas = canvasRef.current;
       if (canvas !== null) {
-        drawFallingFrame(canvas, layout, tableRef.current, frameRef.current);
+        drawFallingFrame(canvas, layout, tableRef.current, frameRef.current, playbackRef.current != null);
       }
       raf = window.requestAnimationFrame(tick);
     };
@@ -189,18 +199,27 @@ export function ScoreScreen(props: ScoreScreenProps) {
           style={{ width: layout.keysW, height: layout.screenH }}
           aria-label="下落音符区"
         />
-        {infoLine !== null && (
-          <div className="screen-info-line silk-text" style={{ left: 18, top: 14 }}>{infoLine}</div>
+        {playback != null ? (
+          <>
+            <div className="screen-info-line silk-text" style={{ left: 18, top: 14 }} data-playback-name="true">{playback.name}</div>
+            <div className="screen-mode-line" style={{ right: 18, top: 14 }}>录音回放</div>
+          </>
+        ) : (
+          <>
+            {infoLine !== null && (
+              <div className="screen-info-line silk-text" style={{ left: 18, top: 14 }}>{infoLine}</div>
+            )}
+            {targetLine !== null && (
+              <div className="screen-target-line" style={{ left: 18, top: 36 }}>{targetLine}</div>
+            )}
+          </>
         )}
-        {targetLine !== null && (
-          <div className="screen-target-line" style={{ left: 18, top: 36 }}>{targetLine}</div>
-        )}
-        {splitLabel !== undefined && onOpenSplit !== undefined && (
+        {playback == null && splitLabel !== undefined && onOpenSplit !== undefined && (
           <div className="screen-split-entry" style={{ position: "absolute", right: 116, top: 9 }}>
             <MiniButton label={splitLabel} width={92} height={24} onClick={onOpenSplit} disabled={splitDisabled} title="调整有效分割点（白键步进 C2–C6）" />
           </div>
         )}
-        {modeLine !== null && (
+        {playback == null && modeLine !== null && (
           <div className="screen-mode-line" style={{ right: 18, top: 14 }}>{modeLine}</div>
         )}
         {statusNote !== undefined && statusNote !== null && (
@@ -219,6 +238,14 @@ export function ScoreScreen(props: ScoreScreenProps) {
               </div>
             ))}
           </div>
+        )}
+        {playback != null && (
+          <ReplayStagePlayer
+            view={playback}
+            keysW={layout.keysW}
+            screenH={layout.screenH}
+            hintCardLineCount={hintCard?.lines.length ?? 0}
+          />
         )}
       </div>
     </div>

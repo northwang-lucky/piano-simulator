@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 
 export type PanelButtonVariant = "primary" | "secondary" | "danger";
 
@@ -33,7 +33,7 @@ export interface MiniButtonProps {
   readonly label: string;
   readonly picked?: boolean;
   readonly disabled?: boolean;
-  readonly onClick?: () => void;
+  readonly onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   readonly width?: number;
   readonly height?: number;
   readonly title?: string;
@@ -74,12 +74,13 @@ export interface PanelAlertProps {
   readonly title: string;
   readonly lines: readonly string[];
   readonly monoTitle?: boolean;
+  readonly tone?: "danger" | "brass";
 }
 
-/** 警示信息块：深红渐变底、警示色描边、左侧三角图标（对齐 RemoveScoreAlert / ParseFailAlert）。 */
-export function PanelAlert({ title, lines, monoTitle = false }: PanelAlertProps) {
+/** 信息块：danger 用深红底警示边（移除/删除/容量阻止），brass 用木底黄铜边（持久化风险提示）。 */
+export function PanelAlert({ title, lines, monoTitle = false, tone = "danger" }: PanelAlertProps) {
   return (
-    <div className="panel-alert" role="alert">
+    <div className={`panel-alert ${tone === "brass" ? "panel-alert-brass" : ""}`} role={tone === "brass" ? "status" : "alert"}>
       <div className={`panel-alert-title ${monoTitle ? "is-mono" : ""}`}>{title}</div>
       {lines.map((line, index) => (
         <div className="panel-alert-line" key={`${index}-${line.slice(0, 8)}`}>{line}</div>
