@@ -1,0 +1,21 @@
+{"type":"source","id":"prd","path":"docs/piano-simulator/prd/prd.md","stage":"UI 设计","note":"本轮唯一需求来源；PRD 处于待确认状态"}
+{"type":"source-missing","id":"design.jsonl","note":"主会话未提供既有 design.jsonl，本文件由 UI 设计角色新建，只记录从 PRD 推导的设计输入与假设，不含产品决定"}
+{"type":"goal","id":"product","text":"桌面浏览器里可演奏、可跟弹、可录制的钢琴模拟器；上方曲谱提示，下方钢琴键盘"}
+{"type":"canvas","id":"main","width":1440,"height":900,"basis":"桌面版 Chrome、Edge 的常见窗口尺寸","status":"assumption","confirm":"PRD 未规定最小窗口尺寸与断点，需要用户确认"}
+{"type":"canvas","id":"panel","width":1440,"height":900,"note":"面板类界面画在同一尺寸画布上，用蒙层表现弹窗上下文"}
+{"type":"visual","id":"direction","text":"深色简约；高对比提示色仅用于演奏反馈","basis":"PRD 3"}
+{"type":"visual","id":"fonts","latin":"Inter","cjk":"Noto Sans SC","mono":"JetBrains Mono","basis":"CLI 可用字体，导出预览渲染一致"}
+{"type":"layout","id":"main-vertical","order":["顶栏 56","曲谱区 532","传输条 56","键盘区 200","底栏 56"],"total":900}
+{"type":"layout","id":"keyboard","keys":88,"range":"A0-C8","whiteKeys":52,"blackKeys":36,"whiteKeyWidth":26,"whiteKeyHeight":160,"blackKeyWidth":16,"blackKeyHeight":100,"keyboardWidth":1352,"marginX":44,"note":"白键宽 26px 为 1440 画布下 88 键全显的最小整数宽度"}
+{"type":"screens","id":"main","list":["01 自由跟弹进行中","02 等待模式等待中","03 等待模式按错","04 录制中","05 暂停"]}
+{"type":"screens","id":"panels","list":["06 自定义映射","07 映射按键捕获","08 曲谱导入","09 轨道与声部选择","10 录制完成与导出","11 空白录音提示"]}
+{"type":"screens","id":"states","list":["12 空状态","13 曲谱解析失败","14 浏览器音频能力不足","15 窗口失去焦点"]}
+{"type":"screens","id":"spec","list":["16 色板与字体","17 琴键状态矩阵","18 踏板状态","19 尺寸与间距"]}
+{"type":"states","id":"key","list":["默认","用户按下","目标提示","正确","错误"],"basis":"PRD 3"}
+{"type":"states","id":"pedal","list":["手动踏板开启","自动踏板开启","两者叠加"],"basis":"PRD 2.3"}
+{"type":"states","id":"record","list":["未录制","录制中","停止后可导出"],"basis":"PRD 2.6"}
+{"type":"gap","id":"min-window","text":"最小支持窗口尺寸与缩放策略未定义","impact":"1440 以下是否横向滚动或缩放键盘未定"}
+{"type":"gap","id":"key-label-density","text":"88 键全显时白键宽 26px，按键标签最多两个字符","impact":"若用户要求更大的键，需要改为可横向滚动的局部键盘"}
+{"type":"gap","id":"sample-song","text":"内置示例曲谱名称与数量未定","impact":"设计稿用占位曲名"}
+{"type":"gap","id":"mobile","text":"首版不做触控适配，但未定义窄屏下的降级提示","impact":"是否显示不支持提示待定"}
+{"type":"revision","id":"r1","summary":"首版设计稿：主演奏界面、面板流程、空与错误状态、设计规范"}

@@ -1,0 +1,162 @@
+// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 20-main.js，这里只负责画。
+// 底部辅助状态区的五组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
+function assistStatusItems(S) {
+  if (S.pedal) return S.pedal;
+  const assist = S.assist || { transpose: false, sustain: "off", black: false };
+  const sustain = S.sustain || { mode: "off", active: false };
+  const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
+  return [
+    { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
+    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐目标音高", on: assist.transpose === true },
+    { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
+    { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
+    { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
+  ];
+}
+
+function buildMain(page, name, w, h, stateName) {
+  const S = MAIN_STATES[stateName || "free"];
+  const SHOWN_PLAN = MAPPING_PLANS.find((p) => p.id === SHOWN_PLAN_ID);
+  const M = layoutFor(w, h);
+  const table = buildKeys(M.whiteW, M.blackW);
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, effects: [] });
+  rect(holder, { name: "Vignette", x: 0, y: 0, w: w, h: h, fill: gradR([stop(0.55, "#000000", 0), stop(1, "#000000", 0.5)]) });
+
+  // 谱架木框与玻璃屏。屏幕与键盘同宽，高度吸收窗口剩余空间。
+  woodPanel(holder, { name: "DeskFrame", x: M.side, y: M.deskY, w: M.keysW, h: M.deskH, tones: ["#8A5528", "#74441E", "#553015"], lines: Math.round(M.deskH / 2.5), bands: 5, seed: 21, radius: 8, effects: [shadow("DROP_SHADOW", "#000000", 0.7, 0, 8, 16), shadow("INNER_SHADOW", "#000000", 0.5, 0, 2, 6)] });
+  rect(holder, { name: "BrassTrimTop", x: M.side, y: M.deskY + 10, w: M.keysW, h: 2, fill: gradH([stop(0, "#6E521C"), stop(0.5, "#F3DC9A"), stop(1, "#6E521C")]) });
+  rect(holder, { name: "BrassTrimBottom", x: M.side, y: M.deskY + M.deskH - 12, w: M.keysW, h: 2, fill: gradH([stop(0, "#6E521C"), stop(0.5, "#F3DC9A"), stop(1, "#6E521C")]) });
+  const screen = glassScreen(holder, { name: "ScoreScreen", x: M.side, y: M.screenY, w: M.keysW, h: M.screenH, top: THEME_A.screenTop, bottom: THEME_A.screenBottom, radius: 4 });
+  // 屏幕四周加一圈内收的黄铜细边，保住镶框感，同时不越出外框边界。
+  strokeRect(holder, { name: "ScreenBrassEdge", x: M.side + 1, y: M.screenY + 1, w: M.keysW - 2, h: M.screenH - 2, radius: 4, stroke: solid("#B88E3A", 0.55), strokeWeight: 1 });
+  screenContent(screen, {
+    theme: THEME_A, notes: S.notes, keys: table.keys, byMidi: table.byMidi,
+    keysW: M.keysW, whiteW: M.whiteW, blackW: M.blackW, screenH: M.screenH,
+    infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
+    card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
+  });
+
+  const barX = M.side;
+  const barW = M.keysW;
+  const innerX = barX + 12;
+  // 回放期间曲谱与现场演奏控件全部锁定；录音记录入口和回放屏控件保持可用。
+  const locked = S.playbackLock === true;
+  const scoreLoaded = S.scoreLoaded !== false;
+  // 移除曲谱：未加载曲谱、现场录制和录音回放时都不可用。
+  const removeDisabled = !scoreLoaded || S.recording === true || locked;
+  // 没有曲谱时不存在曲谱跟弹模式，两个模式按钮置灰且不亮状态环。
+  const modeDisabled = locked || !scoreLoaded;
+  // 辅助功能只调整内部状态和运行时有效映射，不模拟电脑按键，也不改写自定义映射。
+  const assist = S.assist || { transpose: false, sustain: "off", black: false };
+  const assistAny = assist.transpose === true || assist.sustain !== "off" || assist.black === true;
+  const leftOffset = clampOffset(LEFT_BASE, S.leftOffset);
+  const rightOffset = clampOffset(RIGHT_BASE, S.rightOffset);
+  const leftRange = handRangeText(LEFT_BASE, leftOffset);
+  const rightRange = handRangeText(RIGHT_BASE, rightOffset);
+  // 两只手的有效音区有交集时只提示，不自动纠正。目标仍按轨道分配或分割点决定由哪只手演奏。
+  const overlap = LEFT_BASE + 11 + leftOffset >= RIGHT_BASE + rightOffset && RIGHT_BASE + 11 + rightOffset >= LEFT_BASE + leftOffset;
+
+  // 控制横梁一：曲名、更换曲谱、传输、进度。四个按钮都是动作按钮，只有居中图标。
+  woodPanel(holder, { name: "ControlBar1", x: barX, y: M.bar1Y, w: barW, h: BAR_H, tones: ["#94602E", "#7A4A22", "#5A3416"], lines: 40, bands: 2, seed: 33, radius: 6, effects: [shadow("DROP_SHADOW", "#000000", 0.6, 0, 6, 10), shadow("INNER_SHADOW", "#000000", 0.4, 0, 2, 5)] });
+  // 铭牌让出 72px 给「移除曲谱」，按钮区总宽不变，进度条和时间的位置都不动。
+  const PLATE_W = 178;
+  nameplate(holder, { x: innerX, y: M.bar1Y + 10, w: PLATE_W, h: 56, title: S.plateTitle || "小步舞曲", subtitle: S.plateSubtitle || "内置示例 · MIDI · 2 轨", theme: THEME_A });
+  const btnX = innerX + PLATE_W + 12;
+  labeledButton(holder, { x: btnX, y: M.bar1Y + 8, label: "更换曲谱", icon: "score", theme: THEME_A, disabled: S.scoreDisabled });
+  labeledButton(holder, { x: btnX + 72, y: M.bar1Y + 8, label: "移除曲谱", icon: "eject", theme: THEME_A, disabled: removeDisabled });
+  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
+  labeledButton(holder, { x: btnX + 216, y: M.bar1Y + 8, label: "暂停", icon: "pause", theme: THEME_A, disabled: S.transport.pauseDisabled });
+  labeledButton(holder, { x: btnX + 288, y: M.bar1Y + 8, label: "重新开始", icon: "restart", theme: THEME_A, disabled: S.transport.restartDisabled });
+  const timeX = barX + barW - 12 - 101;
+  const railX = btnX + 360 + 24;
+  const railW = timeX - 16 - railX;
+  // 没有曲谱时不画进度和滑珠，时间归零。
+  const progress = S.progress === undefined ? 0.32 : S.progress;
+  const progressLocked = S.playbackLock === true;
+  rect(holder, { name: progressLocked ? "ProgressRail-locked" : "ProgressRail", x: railX, y: M.bar1Y + 34, w: railW, h: 8, fill: gradV([stop(0, "#1A0E06"), stop(1, "#2E1A0C")]), radius: 4, effects: [shadow("INNER_SHADOW", "#000000", 0.9, 0, 2, 4)] });
+  if (progress !== null) {
+    const fillW = Math.round(railW * progress);
+    rect(holder, {
+      name: progressLocked ? "ProgressFill-locked" : "ProgressFill", x: railX, y: M.bar1Y + 34, w: fillW, h: 8,
+      fill: progressLocked ? solid("#4A3A22") : gradV([stop(0, "#F3DC9A"), stop(1, "#B88E3A")]), radius: 4
+    });
+    ellipse(holder, {
+      name: progressLocked ? "ProgressBead-locked" : "ProgressBead", x: railX + fillW - 12, y: M.bar1Y + 26, w: 24, h: 24,
+      fill: progressLocked ? solid("#4A3A22") : gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+      effects: progressLocked ? undefined : [shadow("DROP_SHADOW", "#000000", 0.7, 0, 3, 5)]
+    });
+  }
+  silk(holder, S.timeText || "00:18 / 00:56", { x: timeX, y: M.bar1Y + 30, size: 13, font: FONT.mono, color: THEME_A.silk });
+  // 回放期间曲谱进度保留但置灰，并在导轨下方写明已锁定，避免和录音回放进度混淆。
+  if (progressLocked) {
+    silk(holder, "曲谱控制已锁定", { x: railX, y: M.bar1Y + 52, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "ProgressLocked" });
+  }
+
+  // 控制横梁二：跟弹模式、左右手音区、录制、辅助模式、录音记录、按键映射。
+  // 状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
+  woodPanel(holder, { name: "ControlBar2", x: barX, y: M.bar2Y, w: barW, h: BAR_H, tones: ["#8A5528", "#72431E", "#54301A"], lines: 40, bands: 2, seed: 41, radius: 6, effects: [shadow("DROP_SHADOW", "#000000", 0.6, 0, 6, 10), shadow("INNER_SHADOW", "#000000", 0.4, 0, 2, 5)] });
+  let cx = innerX;
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自由跟弹", icon: "note", state: true, on: S.mode === "free", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "等待模式", icon: "clock", state: true, on: S.mode === "wait", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
+  // 录制中按钮标签带计时，宽度随之加宽，后面的控件按实际宽度顺延。
+  const recW = S.recordTimer ? 104 : 72;
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: recW, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
+  cx += recW;
+  // 辅助模式入口紧挨录制按钮，统一管理自动升降调、延音模式和自动黑键。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助模式", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
+  cx += 72;
+  // 录音记录入口：打开保存、回放与导出管理面板。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "录音记录", icon: "list", theme: THEME_A });
+  cx += 72;
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "按键映射", icon: "keyboard", theme: THEME_A, disabled: locked });
+  cx += 72;
+  // 音区指示牌统一右对齐到横梁末端，排在按键映射之后，不挤占其他控制按钮。
+  const chipRightX = barX + barW - 12 - RANGE_CHIP_W;
+  const chipLeftX = chipRightX - 8 - RANGE_CHIP_W;
+  rangeChip(holder, { x: chipLeftX, y: M.bar2Y + 8, w: RANGE_CHIP_W, hand: "左手", range: leftRange, auto: S.leftAuto, overlap: overlap, color: THEME_A.handLeft, theme: THEME_A, disabled: locked });
+  rangeChip(holder, { x: chipRightX, y: M.bar2Y + 8, w: RANGE_CHIP_W, hand: "右手", range: rightRange, auto: S.rightAuto, overlap: overlap, color: THEME_A.handRight, theme: THEME_A, disabled: locked });
+  // 右侧提示放在按键映射和音区牌之间。按可用宽度先选完整文案，再选短文案，都放不下就不画，避免截断或越界。
+  const hintX = cx + 24;
+  const hintW = chipLeftX - 16 - hintX;
+  const hintFull = S.hint || "";
+  const hintShort = S.hintShort || S.hint || "";
+  let hintText = "";
+  if (hintFull && textWidth(hintFull, 13) <= hintW) hintText = hintFull;
+  else if (hintShort && textWidth(hintShort, 13) <= hintW) hintText = hintShort;
+  if (hintText) {
+    silk(holder, hintText, { x: hintX, y: M.bar2Y + 30, size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "BarHint" });
+  }
+
+  const keyMap = planKeyToMidi(SHOWN_PLAN, leftOffset, rightOffset);
+
+  // 键盘：88 键始终完整显示，宽度随窗口宽度变化，宽高保持真实比例。
+  rect(holder, { name: "KeybedShade", x: M.side, y: M.keysY - 4, w: M.keysW, h: M.keysH + 8, fill: solid("#0A0503"), radius: 0, effects: [shadow("INNER_SHADOW", "#000000", 0.9, 0, 6, 10)] });
+  keyboard(holder, {
+    x: M.side, y: M.keysY, w: M.keysW, h: M.keysH,
+    whiteW: M.whiteW, whiteH: M.whiteH, blackW: M.blackW, blackH: M.blackH,
+    keys: table.keys, theme: THEME_A, mapping: keyMap.table, keyOrder: keyMap.order, states: S.keyStates
+  });
+  // 键盘下方两条音区线：左手琥珀色，右手青色，各自覆盖当前有效音区。
+  const leftLow = table.byMidi[LEFT_BASE + leftOffset];
+  const leftHigh = table.byMidi[LEFT_BASE + 11 + leftOffset];
+  const rightLow = table.byMidi[RIGHT_BASE + rightOffset];
+  const rightHigh = table.byMidi[RIGHT_BASE + 11 + rightOffset];
+  const lineY = M.keysY + M.whiteH + 8;
+  // 重叠时右手线往下错开 5 像素，两条线都能看到，不会互相盖住。
+  const rightLineY = overlap ? lineY + 5 : lineY;
+  rect(holder, { name: "RangeLineLeft", x: M.side + leftLow.x, y: lineY, w: leftHigh.x + leftHigh.w - leftLow.x, h: 3, fill: gradH([stop(0, "#6E521C"), stop(0.5, THEME_A.handLeft), stop(1, "#6E521C")]) });
+  rect(holder, { name: "RangeLineRight", x: M.side + rightLow.x, y: rightLineY, w: rightHigh.x + rightHigh.w - rightLow.x, h: 3, fill: gradH([stop(0, "#6E521C"), stop(0.5, THEME_A.handRight), stop(1, "#6E521C")]) });
+  // 左右手说明固定在键盘两端，不跟着音区线移动，窄窗口下两段文字不会相撞。
+  const rangeY = M.keysY + M.whiteH + 18;
+  const overlapText = overlap ? " · 与右手重叠" : "";
+  silk(holder, "左手 " + leftRange + " · Q 降八度 E 升八度 · " + (S.leftAuto ? "自动对齐" : "手动") + overlapText, { x: M.side, y: rangeY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextLeft" });
+  silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
+
+  // 底部辅助状态区：一行五组独立指示灯，不放踏板实体，也不承担开关操作。
+  woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: assistStatusItems(S) });
+  return holder;
+}

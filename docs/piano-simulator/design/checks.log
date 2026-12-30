@@ -1,0 +1,36 @@
+$ openpencil export ui.fig --node 1065753729:2 -f png -s 1 -o previews/preview.png
+✓ Exported /Users/bytedance/.minimax/agents/mavis/miniapps/minimax-bot/piano-simulator/docs/piano-simulator/design/previews/preview.png (154.6 KB)
+✓ Target: node 1065753729:2
+exit=0
+$ openpencil info ui.fig --json
+{
+  "pages": [
+    {
+      "id": "1065753729:1",
+      "name": "方向一 写实木质",
+      "nodes": 100103
+    }
+  ],
+  "totalNodes": 100103,
+  "types": {
+    "FRAME": 10841,
+    "RECTANGLE": 79204,
+    "TEXT": 6594,
+    "ELLIPSE": 3107,
+    "VECTOR": 357
+  },
+  "fonts": [
+    "JetBrains Mono",
+    "Noto Sans SC"
+  ]
+}
+exit=0
+$ bash -n authoring/build.sh
+exit=0
+$ bash -n authoring/export-overview.sh
+exit=0
+$ bash -n authoring/export-previews.sh
+exit=0
+$ bash -n authoring/verify.sh
+exit=0
+checks done

@@ -1,0 +1,161 @@
+/* 钢琴模拟器 r20 颜色变量（方向一 写实木质）
+ *
+ * 来源：docs/piano-simulator/design/authoring/src/*.js 里实际使用的色值。
+ * 设计稿本身用直接色值绘制，openpencil tokens 导出为空，所以这份变量表按源码整理，供实现时统一取色。
+ * 改色时先改源码里的 THEME_A 或对应面板常量，再同步这里。
+ *
+ * r20 相对 r19 没有新增色值：辅助弹窗的三个 radio 改用 select，
+ * 下拉框和菜单都复用已有的木质凹槽、黄铜细边、琥珀高亮和丝印色。变量数 88，不同色值 79，与 r19 相同。
+ *
+ * r19 相对 r18 没有新增色值：音区指示牌右移和辅助弹窗改用 radio，
+ * 都复用已有的黄铜渐变、木质凹槽和丝印色。变量数 88，不同色值 79，与 r18 相同。
+ *
+ * r18 相对 r17 没有新增色值：音区重叠标记、分割点白键步进按钮和「双手独立音区方案」改名，
+ * 都复用已有的丝印色、黄铜色和 --region-left、--region-right。变量数 88，不同色值 79，与 r17 相同。
+ *
+ * r17 相对 r16 没有新增色值：双手音区指示牌、键盘下方两条音区线、辅助模式弹窗、单轨分割点面板
+ * 和自动黑键的系统发声着色，都复用已有的木质凹槽、黄铜细边、丝印色和 --region-left、--region-right。
+ * 只新增一个语义别名 --state-auto，取值与 --region-right 相同，用于自动黑键接管的目标黑键。
+ * 变量数 88，不同色值 79，与 r16 相同。
+ *
+ * r16 相对 r15 没有新增色值：A-36 与 A-38 的目标音高改到 A6、B6，A-37 的目标高亮改成 C3 与 C6，
+ * A-41 补上 A4 目标高亮，都只用已有的 --state-target。变量数 87，不同色值 79，与 r15 相同。
+ *
+ * r15 相对 r14 没有新增色值：录制完成弹窗的命名输入框、导出下拉菜单、自动八度拨杆和延音三档拨杆
+ * 都复用已有的木质凹槽、黄铜细边和丝印色。变量数 87，不同色值 79，与 r14 相同。
+ *
+ * r14 只新增画布组织层（分区标题、小组标题、画面标注、条件节点、引导线），52 个画板内部画面与 r13 完全一致。
+ * r14 新增五个色值：--flow-part-sub、--flow-ink、--flow-line、--flow-cond-fill、--flow-part-edge。
+ * 分区标题色 #2A1608 复用已有的 --wood-canvas，没有新增。
+ * 这些色值只用于设计稿画布上的标注，不出现在任何画板内，实现时不需要取用。
+ *
+ * r13 新增两个色值：--wood-danger-top 与 --wood-danger-bottom，用于移除曲谱确认弹窗的「确认移除」按钮底。
+ * 「确认移除」的外框用 --state-wrong，文字用 --state-wrong-soft，都不是新增色值。
+ * 列表小按钮启用态外框用 --brass-mid（不透明度 0.45，线宽 1），禁用态外框用 --state-ring-off（不透明度 0.6，线宽 1）。
+ * 不空闲提示条用 --wood-button-disabled-top 与 --wood-recess-bottom 作底，--brass-mid 作边。
+ * 禁用态黄铜色（--brass-disabled-*）用于回放锁定的旋钮、拨杆和置灰的曲谱进度；
+ * 禁用态木质按钮底色（--wood-button-disabled-*、--wood-mini-button-disabled-top）用于面板按钮和列表小按钮。
+ */
+:root {
+  /* 琴身与木质部件：每组三个色值依次是顶部、中部、底部 */
+  --wood-body-top: #5E3719;
+  --wood-body-mid: #4B2A11;
+  --wood-body-bottom: #2E1709;
+
+  --wood-desk-top: #8A5528;
+  --wood-desk-mid: #74441E;
+  --wood-desk-bottom: #553015;
+
+  --wood-bar1-top: #94602E;
+  --wood-bar1-mid: #7A4A22;
+  --wood-bar1-bottom: #5A3416;
+
+  --wood-bar2-top: #8A5528;
+  --wood-bar2-mid: #72431E;
+  --wood-bar2-bottom: #54301A;
+
+  --wood-pedal-top: #6A3E1B;
+  --wood-pedal-mid: #573115;
+  --wood-pedal-bottom: #3A1F0C;
+
+  --wood-panel-top: #7A4A22;
+  --wood-panel-mid: #63391A;
+  --wood-panel-bottom: #45260F;
+
+  --wood-board-top: #55311A;
+  --wood-board-mid: #432512;
+  --wood-board-bottom: #2A1609;
+
+  /* 凹槽、列表行、次要按钮 */
+  --wood-recess-top: #2B1D12;
+  --wood-recess-bottom: #1E140C;
+  --wood-button-top: #3A2616;
+  --wood-button-bottom: #22150B;
+  --wood-keycap-top: #4A3423;
+  --wood-keycap-bottom: #2C1E12;
+  --wood-canvas: #2A1608;
+
+  /* 禁用态按钮底：面板按钮与列表小按钮共用底部色 */
+  --wood-button-disabled-top: #2E2015;
+  --wood-button-disabled-bottom: #1B130C;
+  --wood-mini-button-disabled-top: #2A1E14;
+
+  /* 危险操作按钮底：移除曲谱确认的「确认移除」，外框与文字用警示色 */
+  --wood-danger-top: #3A1A14;
+  --wood-danger-bottom: #22100C;
+
+  /* 象牙白键 */
+  --key-white-top: #E2D9C6;
+  --key-white-mid: #F7F2E7;
+  --key-white-bottom: #EDE5D5;
+  --key-white-lip: #D2C7B0;
+  --key-gap: #140B06;
+
+  /* 乌木黑键 */
+  --key-black-top: #3B332C;
+  --key-black-mid: #1C1815;
+  --key-black-bottom: #13100E;
+
+  /* 黄铜 */
+  --brass-light: #E7C97F;
+  --brass-mid: #B88E3A;
+  --brass-dark: #6E521C;
+  --brass-hairline: #F3DC9A;
+  --brass-button-bottom: #8A6A28;
+  --brass-bead-top: #FFF3C4;
+  --brass-bead-mid: #D8B25A;
+  --brass-bead-bottom: #7C5B1F;
+  --brass-plate-top: #F0D692;
+  --brass-plate-mid: #D2A955;
+  --brass-plate-bottom: #A97F33;
+  --brass-disabled-top: #4A3A22;
+  --brass-disabled-mid: #33261A;
+  --brass-disabled-bottom: #221910;
+
+  /* 文字与丝印 */
+  --ink-silk: #F0D9A0;
+  --ink-silk-muted: #9C8B76;
+  --ink-on-brass: #180D03;
+  --ink-on-white-key: #5A5045;
+  --ink-note-name: #3A332B;
+  --ink-on-black-key: #B8AFA2;
+  --ink-on-tint: #F2ECE0;
+  --ink-mode: #F5A623;
+
+  /* 演奏状态 */
+  --state-target: #F5A623;
+  --state-correct: #46C98A;
+  --state-wrong: #E5484D;
+  --state-wrong-soft: #FF9A9A;
+  --state-auto: #4FB3D9;
+  --state-led-on: #FFB347;
+  --state-led-record: #FF4D4D;
+  --state-ring-off: #6B563A;
+  --state-note-upcoming: #D8B872;
+
+  /* 屏幕与提示条 */
+  --screen-top: #14110E;
+  --screen-bottom: #090807;
+  --screen-hint-top: #14110E;
+  --screen-hint-bottom: #090807;
+
+  /* 错误提示底 */
+  --alert-top: #3A1512;
+  --alert-bottom: #26100E;
+
+  /* 键位画板区域底色 */
+  --region-left: #F5A623;
+  --region-right: #4FB3D9;
+
+  /* 压暗层：黑色。面板直接压在主界面上用 62%，重命名与删除确认叠在列表面板之上用 45% */
+  --scrim: #000000;
+  --scrim-opacity: 0.62;
+  --scrim-opacity-stacked: 0.45;
+
+  /* 画布组织层：只用于设计稿画布上的分区标题、小组标题、画面标注、条件节点和引导线 */
+  --flow-part-sub: #5A4630;
+  --flow-ink: #3F2A14;
+  --flow-line: #A16207;
+  --flow-cond-fill: #FFF8E7;
+  --flow-part-edge: #C7BBA6;
+}
