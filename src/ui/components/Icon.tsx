@@ -1,0 +1,114 @@
+import type { CSSProperties } from "react";
+
+export type IconName =
+  | "score" | "eject" | "play" | "pause" | "restart" | "keyboard" | "note" | "clock"
+  | "record" | "import" | "export" | "check" | "warn" | "list" | "assist" | "stop" | "close";
+
+export interface IconProps {
+  readonly name: IconName;
+  readonly size?: number;
+  readonly color?: string;
+  readonly style?: CSSProperties;
+}
+
+/** 按 design/authoring/src/icons.js 的 14×14 图形等比绘制 SVG，避免字体符号跨平台差异。 */
+export function Icon({ name, size = 16, color = "currentColor", style }: IconProps) {
+  const common = { fill: color };
+  return (
+    <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true" style={style} focusable="false">
+      {name === "score" && (
+        <>
+          <rect x={0} y={0} width={2} height={14} {...common} />
+          <rect x={4} y={1} width={10} height={2} {...common} />
+          <rect x={4} y={6} width={10} height={2} {...common} />
+          <rect x={4} y={11} width={10} height={2} {...common} />
+        </>
+      )}
+      {name === "play" && <path d="M 1 0 L 13 7 L 1 14 Z" {...common} />}
+      {name === "pause" && (
+        <>
+          <rect x={2} y={1} width={4} height={12} {...common} />
+          <rect x={8} y={1} width={4} height={12} {...common} />
+        </>
+      )}
+      {name === "restart" && (
+        <>
+          <rect x={1} y={1} width={2} height={12} {...common} />
+          <path d="M 13 1 L 13 13 L 4 7 Z" {...common} />
+        </>
+      )}
+      {name === "keyboard" && (
+        <>
+          <rect x={1} y={2} width={12} height={10} fill="none" stroke={color} strokeWidth={1.8} />
+          <rect x={4} y={7} width={6} height={2} {...common} />
+        </>
+      )}
+      {name === "note" && (
+        <>
+          <ellipse cx={3} cy={10.5} rx={3} ry={2.5} {...common} />
+          <rect x={5} y={0} width={2} height={10} {...common} />
+          <rect x={5} y={0} width={6} height={2} {...common} />
+        </>
+      )}
+      {name === "clock" && (
+        <>
+          <circle cx={7} cy={7} r={6} fill="none" stroke={color} strokeWidth={1.8} />
+          <rect x={6} y={4} width={2} height={4} {...common} />
+          <rect x={6} y={6} width={4} height={2} {...common} />
+        </>
+      )}
+      {name === "record" && <circle cx={7} cy={7} r={6} {...common} />}
+      {name === "import" && (
+        <>
+          <path d="M 6 0 L 8 0 L 8 6 L 11 6 L 7 10 L 3 6 L 6 6 Z" {...common} />
+          <rect x={1} y={12} width={12} height={2} {...common} />
+        </>
+      )}
+      {name === "export" && (
+        <>
+          <path d="M 6 10 L 8 10 L 8 4 L 11 4 L 7 0 L 3 4 L 6 4 Z" {...common} />
+          <rect x={1} y={12} width={12} height={2} {...common} />
+        </>
+      )}
+      {name === "check" && <path d="M 0 7 L 2 5 L 5 9 L 12 1 L 14 3 L 5 13 Z" {...common} />}
+      {name === "warn" && (
+        <>
+          <path d="M 7 0 L 14 13 L 0 13 Z" {...common} />
+          <rect x={6} y={5} width={2} height={4} fill="#3A1512" />
+          <rect x={6} y={10} width={2} height={2} fill="#3A1512" />
+        </>
+      )}
+      {name === "list" && (
+        <>
+          <rect x={1} y={2} width={2} height={2} {...common} />
+          <rect x={5} y={2} width={8} height={2} {...common} />
+          <rect x={1} y={6} width={2} height={2} {...common} />
+          <rect x={5} y={6} width={8} height={2} {...common} />
+          <rect x={1} y={10} width={2} height={2} {...common} />
+          <rect x={5} y={10} width={8} height={2} {...common} />
+        </>
+      )}
+      {name === "assist" && (
+        <>
+          <rect x={0} y={4} width={14} height={2} {...common} />
+          <rect x={3} y={1} width={4} height={8} {...common} />
+          <rect x={0} y={10} width={14} height={2} {...common} />
+          <rect x={8} y={7} width={4} height={8} {...common} />
+        </>
+      )}
+      {name === "eject" && (
+        <>
+          <path d="M 7 0 L 14 8 L 0 8 Z" {...common} />
+          <rect x={1} y={11} width={12} height={2} {...common} />
+        </>
+      )}
+      {name === "stop" && <rect x={2} y={2} width={10} height={10} {...common} />}
+      {name === "close" && (
+        <>
+          <rect x={6} y={-1} width={2} height={16} {...common} transform="rotate(45 7 7)" />
+          <rect x={6} y={-1} width={2} height={16} {...common} transform="rotate(-45 7 7)" />
+        </>
+      )}
+    </svg>
+  );
+}

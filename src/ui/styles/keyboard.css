@@ -1,0 +1,179 @@
+/* 88 键象牙白键、乌木黑键与双手音区线样式（对齐 keys.js 的键面结构） */
+
+.keyboard-keybed {
+  touch-action: none;
+  filter: drop-shadow(0 -4px 6px rgba(0, 0, 0, 0.7));
+}
+
+.white-keys-layer,
+.black-keys-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.white-keys-layer {
+  z-index: 1;
+  background: var(--key-gap);
+  box-shadow: 0 -6px 10px rgba(0, 0, 0, 0.75);
+}
+.black-keys-layer {
+  z-index: 2;
+  background: transparent;
+}
+
+.piano-key {
+  cursor: pointer;
+  touch-action: none;
+  pointer-events: auto;
+  outline: none;
+  overflow: hidden;
+}
+
+.piano-key-white {
+  background: linear-gradient(180deg, var(--key-white-top) 0%, var(--key-white-mid) 12%, var(--key-white-mid) 80%, var(--key-white-bottom) 100%);
+  border-radius: 1px 1px 5px 5px;
+  box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.32), 0 5px 6px rgba(0, 0, 0, 0.55);
+}
+.piano-key-white.is-down {
+  box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.5), 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.piano-key-black {
+  background: linear-gradient(180deg, var(--key-black-top) 0%, var(--key-black-mid) 10%, var(--key-black-mid) 86%, var(--key-black-bottom) 100%);
+  border-radius: 2px 2px 4px 4px;
+  box-shadow: 0 6px 7px rgba(0, 0, 0, 0.7), inset 0 -2px 3px rgba(0, 0, 0, 0.6);
+}
+.piano-key-black.is-down {
+  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.45);
+}
+
+.key-top-light {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.piano-key-white .key-top-light {
+  display: none;
+}
+
+.key-front-lip {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 15px;
+  background: linear-gradient(180deg, rgba(210, 199, 176, 0), rgba(210, 199, 176, 0.55) 25%, rgba(210, 199, 176, 0.9));
+  pointer-events: none;
+}
+.piano-key-white .key-front-lip {
+  border-top: 1px solid rgba(0, 0, 0, 0.22);
+}
+.piano-key-black .key-front-lip {
+  height: 20px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(255, 255, 255, 0.14));
+}
+
+.key-side-shade {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.25));
+  pointer-events: none;
+}
+
+.key-tint-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--key-tint);
+  opacity: 0.3;
+  box-shadow: inset 0 0 10px var(--key-tint);
+  pointer-events: none;
+}
+.piano-key-black .key-tint-layer {
+  opacity: 0.5;
+}
+
+.key-code-label {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--ink-on-white-key);
+  z-index: 2;
+  pointer-events: none;
+}
+.piano-key-white .key-code-label {
+  bottom: 22px;
+}
+.piano-key-black .key-code-label {
+  bottom: 13px;
+  color: var(--ink-on-black-key);
+}
+.piano-key-white .key-code-label.on-tint {
+  color: var(--ink-note-name);
+}
+.piano-key-black .key-code-label.on-tint {
+  color: var(--ink-on-tint);
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 3px;
+  width: calc(100% - 2px);
+  left: 1px;
+}
+
+.key-note-name {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  width: 100%;
+  text-align: center;
+  font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--ink-note-name);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.key-light-bar {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--key-tint);
+  box-shadow: 0 0 5px var(--key-tint);
+  z-index: 3;
+  pointer-events: none;
+}
+.piano-key-white .key-light-bar {
+  bottom: 17px;
+  height: 3px;
+}
+
+.range-line-left {
+  background: linear-gradient(90deg, var(--brass-dark), var(--region-left), var(--brass-dark));
+  pointer-events: none;
+}
+.range-line-right {
+  background: linear-gradient(90deg, var(--brass-dark), var(--region-right), var(--brass-dark));
+  pointer-events: none;
+}
+.range-caption {
+  white-space: nowrap;
+  pointer-events: none;
+  line-height: 16px;
+}

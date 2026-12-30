@@ -67,3 +67,31 @@
 - 键盘与鼠标事件监听、映射捕获界面尚未实现（仅完成保留键与默认键位口径）。
 - 自动升降调、自动黑键、曲谱延音、补位与代弹的运行时调度器尚未接入音频时钟；核心分配与边界规则已有纯函数与单测。
 - 浏览器端到端验证与许可文本落地文件（`THIRD_PARTY_NOTICES.md`、`src/assets/licenses/`）尚未创建。
+
+## 6. 阶段 B 实现补充（非 UI 逻辑）
+
+- 音频引擎：`src/audio/sample-set.ts`、`src/audio/voice.ts`、`src/audio/engine.ts`。基于 `BaseAudioContext`，实时与后续离线共用采样集与 voice 包络。覆盖 88 键、30 根音 × 2 力度层移调、同音重击交叉淡出（30 ms）、松开释放尾音（1.5 s）、踏板延音保持与释放、最大同时发声数 96（优先释放最早的已松开 voice）、样本内偏移重建。
+- 自托管采样：`src/assets/samples/` 共 60 个 Ogg Vorbis 文件（9.5 MB），来自 Salamander Grand Piano V3 的 30 根音（A0 起间隔 3 半音至 C8）× 2 力度层（v3、v9）；仅做子集挑选与复制，未转码或编辑波形。`src/assets/sample-manifest.ts` 用静态 `new URL` 引用，构建产物随站点发布。
+- 许可落地：`THIRD_PARTY_NOTICES.md`，`src/assets/licenses/` 下 `LAME-COPYING.txt`（LGPL-2.0 全文）、`LAME-LICENSE.txt`、`wasm-media-encoders-LICENSE.txt`（MIT）、`CC-BY-3.0.txt`、`Salamander-CC-BY-3.0.md`（署名与实际修改说明）。`wasm-media-encoders` 仍未安装，留待阶段 C 按许可流程接入。
+- 输入与持久化：`src/input/keyboard.ts`、`src/input/pointer.ts` 使用物理键码与指针编号，忽略长按重复并处理失焦释放；`src/storage/preferences.ts` 将自定义映射与手动音区偏移保存到 localStorage，损坏数据回退默认。
+- 应用状态扩展：`src/app/state/state.ts` 增加移除曲谱二次确认与跟弹模式；`src/app/score/score-session.ts` 提供和弦分组、自由跟弹时钟推进、等待模式按键判定、按错不推进、开始/暂停/继续/停止/重新开始。全部为纯 TypeScript，不依赖 React 或 DOM。
+
+### 阶段 B 验证结果
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `npm run typecheck`（`tsc --noEmit`） | 0 | TypeScript 7.1.2 严格检查无报错 |
+| `npm test`（`vitest run`） | 0 | 11 个测试文件、55 条用例全部通过 |
+
+阶段 B 未实现 WAV/MP3 导出、IndexedDB 事务与完整录音回放，按 PLAN 留给阶段 C；辅助模式完整逻辑留给阶段 D。
+
+## 7. 采样 URL 锚点问题修复
+
+- 原因：28 个含升号的采样文件名带有 `#`，`new URL` 将其当作锚点，浏览器实际请求在 `#` 处截断并返回 HTML 兜底页，导致采样解码失败与无声。
+- 修复：`src/assets/samples/` 中 `D#` 改为 `D-sharp-`、`F#` 改为 `F-sharp-`，28 个文件重命名；`src/assets/sample-manifest.ts` 同步重建 60 条引用，并新增 `validateSampleManifest` 自检，在模块加载与 `loadSampleSet` 前拒绝锚点、查询串、重复键位与力度层缺失。
+- 测试：`tests/unit/sample-manifest.test.ts` 核对 60 个 URL 无 `#`、磁盘文件逐一存在、30 根音 × 2 力度层齐全，以及自检拒绝错误清单。
+- 真实 Chromium 验证（CDP，真实鼠标手势恢复 AudioContext）：
+  - 60/60 采样请求返回 `audio/ogg`，`decodeAudioData` 全部成功，`AudioContext.state = running`，HTML 兜底 0、404 0、坏样本 0。
+  - 采样总字节 9,820,933，解码时长 2.80–25.37 秒；证据 `/tmp/piano-samples-verify-report.json`。
+  - 生产构建预览 `vite preview` 下 60/60 个 `.ogg` 资源返回 `200:audio/ogg`。
+- 命令与退出码：`npm run typecheck` = 0；`npm test` = 0（12 个文件、58 条用例）；`npm run build` = 0（无警告，产出 60 个 Ogg 资源）；`node /tmp/piano-samples-verify.mjs` = 0。

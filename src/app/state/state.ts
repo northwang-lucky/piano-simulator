@@ -13,6 +13,11 @@ export enum AppPhase {
   Exporting = "exporting",
 }
 
+export enum FollowMode {
+  Free = "free",
+  Wait = "wait",
+}
+
 export enum BlockReason {
   LiveRecording = "liveRecording",
   ScoreSessionNotStopped = "scoreSessionNotStopped",
@@ -20,11 +25,16 @@ export enum BlockReason {
   NoScoreLoaded = "noScoreLoaded",
   RecordingPending = "recordingPending",
   Exporting = "exporting",
+  ConfirmationRequired = "confirmationRequired",
 }
 
 export enum AppActionType {
   LoadScore = "loadScore",
+  OpenRemoveScoreConfirm = "openRemoveScoreConfirm",
+  CancelRemoveScoreConfirm = "cancelRemoveScoreConfirm",
+  ConfirmRemoveScore = "confirmRemoveScore",
   RemoveScore = "removeScore",
+  SetFollowMode = "setFollowMode",
   StartScore = "startScore",
   PauseScore = "pauseScore",
   ResumeScore = "resumeScore",
@@ -53,9 +63,14 @@ export interface AppState {
   readonly replayActive: boolean;
   readonly exporting: boolean;
   readonly hasPendingRecording: boolean;
+  readonly removeScoreConfirmOpen: boolean;
+  readonly followMode: FollowMode;
 }
 
-export type AppAction = { readonly type: AppActionType };
+export interface AppAction {
+  readonly type: AppActionType;
+  readonly mode?: FollowMode;
+}
 
 export type ActionAvailabilityResult = [err: BlockReason | null, allowed: boolean];
 
@@ -69,6 +84,8 @@ export function createInitialAppState(): AppState {
     replayActive: false,
     exporting: false,
     hasPendingRecording: false,
+    removeScoreConfirmOpen: false,
+    followMode: FollowMode.Free,
   };
 }
 
@@ -118,7 +135,10 @@ export function getActionAvailability(state: AppState, action: AppActionType): A
       return [null, true];
     }
     case AppActionType.LoadScore:
-    case AppActionType.RemoveScore: {
+    case AppActionType.OpenRemoveScoreConfirm: {
+      if (action === AppActionType.OpenRemoveScoreConfirm && !state.scoreLoaded) {
+        return [BlockReason.NoScoreLoaded, false];
+      }
       if (state.recordingActive) {
         return [BlockReason.LiveRecording, false];
       }
@@ -127,6 +147,16 @@ export function getActionAvailability(state: AppState, action: AppActionType): A
       }
       if (state.exporting) {
         return [BlockReason.Exporting, false];
+      }
+      return [null, true];
+    }
+    case AppActionType.RemoveScore: {
+      const reason = getActionAvailability(state, AppActionType.OpenRemoveScoreConfirm)[0];
+      if (reason !== null) {
+        return [reason, false];
+      }
+      if (!state.removeScoreConfirmOpen) {
+        return [BlockReason.ConfirmationRequired, false];
       }
       return [null, true];
     }
@@ -168,6 +198,11 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case AppActionType.LoadScore:
       return { ...state, phase: AppPhase.IdleWithScore, scoreLoaded: true };
+    case AppActionType.OpenRemoveScoreConfirm:
+      return { ...state, removeScoreConfirmOpen: true };
+    case AppActionType.CancelRemoveScoreConfirm:
+      return { ...state, removeScoreConfirmOpen: false };
+    case AppActionType.ConfirmRemoveScore:
     case AppActionType.RemoveScore:
       return {
         ...state,
@@ -175,7 +210,10 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         scoreLoaded: false,
         scoreProgress: 0,
         scoreSessionActive: false,
+        removeScoreConfirmOpen: false,
       };
+    case AppActionType.SetFollowMode:
+      return action.mode === undefined ? state : { ...state, followMode: action.mode };
     case AppActionType.StartScore:
       return { ...state, phase: AppPhase.ScorePlaying, scoreSessionActive: true };
     case AppActionType.PauseScore:
