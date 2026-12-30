@@ -97,7 +97,7 @@ function mainState(o) {
     rightOffset: 0,
     leftAuto: false,
     rightAuto: false,
-    assist: { transpose: false, sustain: "off", black: false },
+    assist: { transpose: false, sustain: "off", black: false, outOfScope: false },
     sustain: { mode: "off", active: false },
     manualPedal: false,
     sustainHeld: false,
@@ -111,6 +111,7 @@ const PLAYBACK_PEDAL = [
   { label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
   { label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
   { label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
+  { label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
   { label: "录音 延音保持中", on: true }
 ];
 
@@ -534,11 +535,11 @@ const MAIN_STATES = {
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键",
+    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
     hintShort: "辅助模式 全部开启",
     leftAuto: true,
     rightAuto: true,
-    assist: { transpose: true, sustain: "hold", black: true },
+    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true },
     sustain: { mode: "hold", active: true },
     sustainHeld: true
   })

@@ -971,8 +971,8 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部辅助状态区：一行五组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
-// 五组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
+// 底部辅助状态区：一行六组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
+// 各组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
   const count = o.items.length;
@@ -1113,7 +1113,7 @@ function mainState(o) {
     rightOffset: 0,
     leftAuto: false,
     rightAuto: false,
-    assist: { transpose: false, sustain: "off", black: false },
+    assist: { transpose: false, sustain: "off", black: false, outOfScope: false },
     sustain: { mode: "off", active: false },
     manualPedal: false,
     sustainHeld: false,
@@ -1127,6 +1127,7 @@ const PLAYBACK_PEDAL = [
   { label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
   { label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
   { label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
+  { label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
   { label: "录音 延音保持中", on: true }
 ];
 
@@ -1550,27 +1551,29 @@ const MAIN_STATES = {
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键",
+    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
     hintShort: "辅助模式 全部开启",
     leftAuto: true,
     rightAuto: true,
-    assist: { transpose: true, sustain: "hold", black: true },
+    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true },
     sustain: { mode: "hold", active: true },
     sustainHeld: true
   })
 };
-// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 20-main.js，这里只负责画。
-// 底部辅助状态区的五组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
+// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
+// 底部辅助状态区的六组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
+// 第六组「超范围自动代弹」的状态文字放在提示位，窄窗口下只剩名称和指示灯，亮灭表达开关。
 function assistStatusItems(S) {
   if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false };
+  const assist = S.assist || { transpose: false, sustain: "off", black: false, outOfScope: false };
   const sustain = S.sustain || { mode: "off", active: false };
   const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
   return [
     { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐目标音高", on: assist.transpose === true },
+    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐音高", on: assist.transpose === true },
     { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
     { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
+    { label: "超范围自动代弹", hint: assist.outOfScope ? "开启" : "关闭", on: assist.outOfScope === true },
     { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
   ];
 }
@@ -2098,11 +2101,11 @@ function recordProgress(parent, o) {
     effects: o.dim ? undefined : [shadow("DROP_SHADOW", "#000000", 0.7, 0, 3, 5)].concat(o.glow ? [shadow("DROP_SHADOW", "#FFB347", 0.8, 0, 0, 8)] : [])
   });
 }
-// 辅助模式配置弹窗：统一管理自动升降调、延音模式和自动黑键。
-// 三个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
+// 辅助模式配置弹窗：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
+// 四个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
 // 所有辅助功能默认关闭；Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。
 
-const ASSIST_PANEL = { w: 620, h: 500 };
+const ASSIST_PANEL = { w: 620, h: 636 };
 
 // 开关型配置项的两个选项。延音模式用自己的三档。
 const ASSIST_ON_OFF = [
@@ -2113,17 +2116,18 @@ const ASSIST_ON_OFF = [
 const ASSIST_ROWS = [
   { id: "transpose", title: "自动升降调", desc: "按曲谱目标音高调整左右手有效映射，实际发声与曲谱一致", options: ASSIST_ON_OFF },
   { id: "sustain", title: "延音模式", desc: "三档可选；手动空格可以叠加", options: SUSTAIN_MODES },
-  { id: "black", title: "自动黑键", desc: "曲谱目标中的黑键由系统自动发声，用户只负责白键", options: ASSIST_ON_OFF }
+  { id: "black", title: "自动黑键", desc: "曲谱目标中的黑键由系统自动发声，用户只负责白键", options: ASSIST_ON_OFF },
+  { id: "outOfScope", title: "超范围自动代弹", desc: "关闭时另一只手补位与满载兜底；开启后直接自动代弹。", options: ASSIST_ON_OFF }
 ];
 
-// 三项全部开启时各自的选中值。
-const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on" };
+// 四项全部开启时各自的选中值。
+const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on", outOfScope: "on" };
 
-// select 尺寸。三行统一宽度，展开的菜单与 select 等宽。
+// select 尺寸。四行统一宽度，展开的菜单与 select 等宽。
 const ASSIST_SELECT_W = 168;
 const ASSIST_SELECT_H = 36;
 
-// variant 为 "allOn" 时三项全部开启；"sustainOpen" 时延音模式的 select 展开；否则三项全部关闭。
+// variant 为 "allOn" 时四项全部开启；"sustainOpen" 时延音模式的 select 展开；否则四项全部关闭。
 function buildAssistPanel(page, name, w, h, variant) {
   const allOn = variant === "allOn";
   const openSustain = variant === "sustainOpen";
@@ -2131,7 +2135,7 @@ function buildAssistPanel(page, name, w, h, variant) {
   const m = modalPanel(holder, {
     theme: THEME_A, frameW: w, frameH: h, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h,
     title: "辅助模式",
-    subtitle: "统一管理自动升降调、延音模式和自动黑键；默认全部关闭，手动操作不会改变选中项。"
+    subtitle: "统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；默认全部关闭，手动操作不会改变选中项。"
   });
   const panel = m.panel;
   const rowW = ASSIST_PANEL.w - 64;
@@ -2154,9 +2158,10 @@ function buildAssistPanel(page, name, w, h, variant) {
       w: ASSIST_SELECT_W, itemH: 32, options: row.options, value: row.options[0].id, theme: THEME_A
     });
   }
-  silk(panel, "三个配置项各用一个独立 select，每个只控制对应功能，不影响其他辅助功能的组合开启。", { x: 32, y: m.contentY + 264, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。", { x: 32, y: m.contentY + 288, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。", { x: 32, y: m.contentY + 312, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  silk(panel, "四个配置项各用一个独立 select，每个只控制对应功能，不影响其他辅助功能的组合开启。", { x: 32, y: m.contentY + 352, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  silk(panel, "超范围自动代弹关闭时，超出的目标音改由另一只手的空闲键补位；另一只手也满载时由系统自动发声。", { x: 32, y: m.contentY + 376, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  silk(panel, "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。", { x: 32, y: m.contentY + 400, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  silk(panel, "Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。", { x: 32, y: m.contentY + 424, size: 12, font: FONT.cjk, color: THEME_A.silk });
   panelFooter(panel, { theme: THEME_A, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h, secondary: [], primary: "完成" });
   return holder;
 }// 自定义映射面板与按键捕获面板。
@@ -3077,7 +3082,7 @@ const CONDITIONS = {
   C7: { w: 560, h: 150, title: "条件：自动升降调目标音高", lines: ["左右手分别计算，互不影响", "按目标音高对齐有效映射", "不改写曲谱音高和自定义映射", "未加载曲谱时不执行"] },
   C8: { w: 560, h: 150, title: "条件：延音模式", lines: ["关闭时不自动延音", "持续延音一直保持", "曲谱延音按音符时间和停顿判断", "手动空格叠加，不关闭延音模式"] },
   C9: { w: 560, h: 150, title: "条件：自动黑键目标", lines: ["只接管曲谱目标中的黑键", "混合和弦只等待剩余白键", "纯黑键目标由系统完成后推进", "未加载曲谱时不执行"] },
-  C10: { w: 560, h: 150, title: "条件：辅助模式", lines: ["所有辅助功能默认关闭", "三个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射"] }
+  C10: { w: 560, h: 170, title: "条件：辅助模式", lines: ["所有辅助功能默认关闭", "四个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射", "超范围时另一只手补位，不暂停跟弹"] }
 };
 
 // 分区、小组与画面。frame 是画板名，note 是画面下方的标注，cond 是条件节点 id。
@@ -3388,16 +3393,16 @@ const CANVAS_PARTS = [
   {
     id: "P13",
     title: "Part 13 辅助模式配置",
-    sub: "辅助模式入口在录制按钮旁，统一管理自动升降调、延音模式和自动黑键；三个配置项各用一个独立 select，所有辅助功能默认关闭，下方显示独立状态指示灯。",
+    sub: "辅助模式入口在录制按钮旁，统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；四个配置项各用一个独立 select，所有辅助功能默认关闭，下方显示独立状态指示灯。",
     rows: [
       {
         id: "P13R1",
         title: "小组 13-1 辅助模式弹窗",
         items: [
           { cond: "C10" },
-          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助模式打开，默认三项全部关闭。" },
+          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助模式打开，默认四项全部关闭。" },
           { frame: "A-55-辅助模式配置-1024", note: "同一面板在 1024×720 最小窗口下的版本。" },
-          { frame: "A-56-辅助模式全部开启", note: "静态状态：三项全部开启，下方指示灯同步点亮。" },
+          { frame: "A-56-辅助模式全部开启", note: "静态状态：四项全部开启，下方指示灯同步点亮。" },
           { frame: "A-58-辅助模式延音下拉展开", note: "延音模式 select 展开：三个选项完整展示，菜单不超出弹窗。" }
         ]
       }
@@ -3516,7 +3521,7 @@ const CANVAS_ARROWS = [
   { id: "F97", from: "A-50-自动黑键纯黑键目标", to: "A-52-自动黑键同一目标不重复", text: "同一目标黑键 → 只产生一次发声事件" },
 
   { id: "F98", from: "A-01-1440x900 主界面", to: "C10", text: "点击辅助模式 → 打开统一配置弹窗" },
-  { id: "F99", from: "C10", to: "A-55-辅助模式配置", text: "默认状态 → 三个辅助功能全部关闭" },
+  { id: "F99", from: "C10", to: "A-55-辅助模式配置", text: "默认状态 → 四个辅助功能全部关闭" },
   { id: "F100", from: "A-55-辅助模式配置", to: "A-55-辅助模式配置-1024", text: "窗口缩到 1024×720 → 同一面板的最小窗口版本" },
   { id: "F101", from: "A-55-辅助模式配置", to: "A-56-辅助模式全部开启", text: "逐项开启 → 下方指示灯同步点亮" },
   { id: "F102", from: "A-56-辅助模式全部开启", to: "A-49-自动黑键混合和弦", text: "开启自动黑键 → 目标黑键由系统接管" },

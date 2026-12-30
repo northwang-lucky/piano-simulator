@@ -156,8 +156,8 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部辅助状态区：一行五组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
-// 五组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
+// 底部辅助状态区：一行六组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
+// 各组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
   const count = o.items.length;

@@ -1,15 +1,17 @@
-// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 20-main.js，这里只负责画。
-// 底部辅助状态区的五组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
+// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
+// 底部辅助状态区的六组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
+// 第六组「超范围自动代弹」的状态文字放在提示位，窄窗口下只剩名称和指示灯，亮灭表达开关。
 function assistStatusItems(S) {
   if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false };
+  const assist = S.assist || { transpose: false, sustain: "off", black: false, outOfScope: false };
   const sustain = S.sustain || { mode: "off", active: false };
   const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
   return [
     { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐目标音高", on: assist.transpose === true },
+    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐音高", on: assist.transpose === true },
     { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
     { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
+    { label: "超范围自动代弹", hint: assist.outOfScope ? "开启" : "关闭", on: assist.outOfScope === true },
     { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
   ];
 }

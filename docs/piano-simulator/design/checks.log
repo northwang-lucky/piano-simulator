@@ -1,36 +1,63 @@
-$ openpencil export ui.fig --node 1065753729:2 -f png -s 1 -o previews/preview.png
-✓ Exported /Users/bytedance/.minimax/agents/mavis/miniapps/minimax-bot/piano-simulator/docs/piano-simulator/design/previews/preview.png (154.6 KB)
-✓ Target: node 1065753729:2
-exit=0
+# ---- 修正辅助弹窗第四项说明文案 ----
+# 记录时间：2026-12-30 22:11:25
+# 改动：panel-assist.js 第四项 desc 改为「关闭时另一只手补位与满载兜底；开启后直接自动代弹。」
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 76
+
 $ openpencil info ui.fig --json
+exit=0
 {
   "pages": [
     {
-      "id": "1065753729:1",
+      "id": "285402626:1",
       "name": "方向一 写实木质",
-      "nodes": 100103
+      "nodes": 100563
     }
   ],
-  "totalNodes": 100103,
+  "totalNodes": 100563,
   "types": {
-    "FRAME": 10841,
-    "RECTANGLE": 79204,
-    "TEXT": 6594,
-    "ELLIPSE": 3107,
-    "VECTOR": 357
+    "FRAME": 10849,
+    "RECTANGLE": 79424,
+    "TEXT": 6676,
+    "ELLIPSE": 3253,
+    "VECTOR": 361
   },
   "fonts": [
     "JetBrains Mono",
     "Noto Sans SC"
   ]
 }
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
 exit=0
-$ bash -n authoring/build.sh
+
+# lint 报告摘要（读取 lint-report.json）
+error=0 warning=0 info=26426（读取报告里的 errorCount / warningCount / infoCount）
+{'prefer-auto-layout': 10451, 'effect-style-required': 13404, 'pixel-perfect': 949, 'consistent-radius': 1622}
+
+# 构建结果摘要（读取 authoring/node-ids.json）
+画板 76 个，分区 13 个，小组 24 个
+引导线布通 105 条，未布通 0 条
+第四项 title=超范围自动代弹
+第四项 desc=关闭时另一只手补位与满载兜底；开启后直接自动代弹。
+
+$ openpencil export ui.fig --node 285402626:94639 -f png -s 1 -o /tmp/piano-auxiliary-select.png
 exit=0
-$ bash -n authoring/export-overview.sh
+
+# 导出文件
+-rw-r--r--@ 1 bytedance  wheel  216967 12月 30 22:11 /tmp/piano-auxiliary-select.png
+
+# 只读核对 A-55-1024 与 A-56 的第四项文案和选中值（eval，不带 -w/-o）
+$ openpencil eval ui.fig --stdin < /tmp/piano-verify-text.js --json
 exit=0
-$ bash -n authoring/export-previews.sh
+旧表述「按曲谱时间代弹」在 A-55-1024 与 A-56 中出现次数：0
+$ openpencil eval ui.fig --stdin < /tmp/piano-verify-row.js --json
 exit=0
-$ bash -n authoring/verify.sh
-exit=0
-checks done
+A-55-辅助模式配置-1024：标题「超范围自动代弹」，说明「关闭时另一只手补位与满载兜底；开启后直接自动代弹。」宽 301，选中值「关闭」
+A-56-辅助模式全部开启：标题同上，说明同上宽 301，选中值「开启」
+说明从 x=16 起，右边缘 317；select 左边缘 372，间隔 55，不重叠
+
+# 仓库内 PNG 清单（应只有 1 张）
+./docs/piano-simulator/design/previews/preview.png
