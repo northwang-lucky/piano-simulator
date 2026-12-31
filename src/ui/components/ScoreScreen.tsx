@@ -257,7 +257,8 @@ export function ScoreScreen(props: ScoreScreenProps) {
             {statusNote}
           </div>
         )}
-        {hintCard !== null && (
+        {/* 倒计时期间隐藏提示卡，避免卡片标题与说明透过压暗层和中央倒计时叠字（对齐 A-60 设计稿） */}
+        {hintCard !== null && !showCountdown && (
           <div
             className={`screen-hint-card ${warn ? "is-warn" : ""}`}
             style={{ left: cardX, top: HINT_CARD_Y, width: cardW, height: cardH }}
