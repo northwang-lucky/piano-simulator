@@ -105,9 +105,9 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 
 ### 4.3 延音与自动黑键
 
-- 延音三模式：关闭、持续延音、曲谱延音，默认关闭。
+- 延音三模式：关闭、持续延音、曲谱延音，首次默认关闭；修改后持久保存。
 - 实际延音 = 手动空格或持续延音或曲谱延音计算结果；手动操作不关闭模式。
-- 曲谱延音在目标开始时踩下，连续音符保持；相邻目标组间隙达到一拍时释放；曲谱结束后按尾音规则释放。
+- 曲谱延音按真实拍点分段：每拍取最低新起音，空拍或最低音变化时换段，同段最多 2 拍。前段在下一拍点前提前松开，默认 0.15 秒，快拍按比例限制且保证 up > down；末段按原尾音规则释放。
 - 曲谱延音只依据当前选中的轨道或声部计算；未加载曲谱时不执行，录音回放期间不重新计算，回放只使用已保存的踏板事件。
 - 等待模式的实际等待时长不计入曲谱停顿。
 
@@ -242,7 +242,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 超范围处理：另一只手空闲键补位且音高不变、不抢占已有键、不重复触发；另一只手窗口对齐不得挤掉原目标；满载时自动发声兜底且不暂停；开关开启直接代弹、关闭走补位；等待模式释放与推进、回放不重算、事件完整。
 - 组合规则：自动黑键与超范围自动代弹同时开启时，自动黑键优先，剩余超范围音再补位或代弹，统一时钟且只标记一次。
 - 多轨自动分配：默认 C4 与调整后新分割点均触发正确重分配。
-- 延音：一拍判断、速度变化、手动叠加、模式不退出。
+- 延音：最低起音变化、空拍、最长 2 拍、快拍、变速拍点、手动叠加、模式不退出。
 - 自动黑键：混合和弦、纯黑键推进、去重、短于和长于谱面时值的等待。
 - reconstructAt：按住音、延音音、样本内偏移、边界、暂停续播、拖动、分片片首。
 - 命名、UTF-8 字节、50 条/50 MB、事务失败回滚、损坏记录、已用空间口径。
@@ -351,7 +351,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 排程直接读取逐音 `start`、`end` 和 `velocity`。不得用 `currentGroup.end` 替代单音结束时间，也不得把和弦统一成同一个时值。
 - 自动升降调仍可计算有效映射和手动演奏提示，但自动音符始终使用曲谱原音高，手动音区偏移也不参与自动音高计算。
 - 辅助开关继续在面板显示，底部不出现这些辅助状态；开关开启不代表自动黑键或自动代弹可以重复认领。
-- 曲谱延音和持续延音继续进入现有 `resolveEffectiveSustain`，手动空格仍可叠加。
+- Auto 内建与 SustainMode.Score 共用方案 B 时间线，继续进入 `resolveEffectiveSustain`；手动空格仍可叠加，回放不重算。
 - 用户加花走既有现场输入路径，不调用目标推进，不使自动会话失效，也不重新排程已经认领的自动音符。
 - 自动演奏不得沿用自动黑键的手动音符抑制结果。用户弹奏相同音高时也允许同音重击，并使用独立实例编号。
 - 自动音符和手动音符沿用不同实例编号，全部写入同一事件录制器。
@@ -495,7 +495,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - `AssistConfig`、`AssistSettingsState` 增加 `autoKeyVelocity`，默认 false。当前辅助设置仅存内存，不新增 localStorage 字段。
 - `ControlBars` 的 assistAny 纳入该开关；自动按键力度只在辅助面板第五行显示。
 - `buildStatusItems` 普通态与回放态都只返回手动踏板、延音保持两项，保留既有 key、label、hint、on 结构，不改 getAssistIndicators 或 resolveEffectiveSustain。
-- 手动踏板显示已踩下/未踩下，普通 hint 为空格、回放 hint 为录音；延音保持显示保持中/未保持且不设 hint。两项使用 space-between 分布在左右两端。
+- 手动踏板显示已踩下/未踩下，普通 hint 为空格、回放 hint 为录音；延音保持显示保持中/未保持且不设 hint。两项使用 flex-start 左对齐，固定间距 LED_ITEM_GAP = 32px。
 - 底栏高度、statusY 与 screenH 公式不变，不新增其他辅助状态项。单测覆盖普通开关、回放踏板和延音状态。
 - `AssistPanel.tsx` 增加第五行与 subtitle，更新过时注释；面板高度采用响应式紧凑布局或内部滚动，完成按钮始终可见。
 - 按键映射说明补 Shift 自定义绑定兼容提示。
@@ -513,3 +513,37 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 浏览器不使用 autoplay 绕过参数，不使用 5199，结束后清理独立端口与 profile。
 - 检查角色先写清单再执行，最终报告、截图、日志和音频分析全部放仓库外 `final-merged/`。
 - 浏览器分别核对 Auto、Range、Wait 演奏中无模式卡，Range 待播与循环回起点无卡片，wrongCard 和 roundLine 保留。
+
+## 12. 自动延音、底栏间距、辅助持久化与方案 B 实施
+
+### 12.1 文件边界
+
+- 开发角色修改 src/core/sustain、src/storage/preferences 和 tests/unit，负责拍点时间线、存储校验与核心测试。
+- 前端开发只修改 src/ui，负责 Auto 踏板生命周期、AssistStatusBar、PianoApp 与辅助面板。
+- 主会话负责文档、集成、提交和验收协调。不得修改 .npmrc、package-lock 或官方 registry。
+- 验收脚本与证据只写 next-sustain-gap 或 /private/tmp，不进入仓库。
+
+### 12.2 方案 B 时间线
+
+- 用真实 tempoMap 逐拍积分生成拍点，不能对每个拍都固定使用起始 BPM。
+- 每拍聚合最低新起音。按空拍、最低音变化和最长 2 拍三个条件切分，连续同低音合并。
+- 换段提前量使用 PEDAL_LIFT_GAP_SEC 与 PEDAL_LIFT_GAP_RATIO 共同限制，任何情况下 up > down。
+- 保留末段 tailSeconds、[down,up) 判定与全局 RELEASE_TAIL_SECONDS = 1.5。
+- 单测覆盖密集无静音、多段与 false 窗口、快拍、变速、空拍、同低音和最长保持拍数。
+
+### 12.3 Auto 与持久化接线
+
+- scorePedalNow 使用 (mode===Auto || sustainMode===Score)，并保留 canRun、isPlaying、非倒计时和 isScorePedalDownAt。
+- scorePedalActive、lastScorePedalRef、手动同步 effect 和 rec.recordPedal(effective) 使用同一状态，回放不重新计算。
+- AssistStatusBar 使用 flex-start 与 LED_ITEM_GAP=32，totalNaturalWidth 同步计入间距。
+- storage 提供 AssistPreferences、ASSIST_STORAGE_KEY、load/save 函数和逐字段回退。PianoApp 惰性读取并自动保存。
+- 面板与文档统一首次默认关闭、修改后持久保存的文案，不改变未加载曲谱不执行的限制。
+
+### 12.4 验收与脚本纪律
+
+- typecheck、全部单测和 build 必须退出 0。
+- 浏览器使用动态端口与全新 profile，每个脚本小于 90 秒，waitFor 和 CDP send 均设超时。
+- 脚本 finally 清理 WebSocket、Chromium、preview 和 profile，并显式 process.exit(code)。spawn 使用 ignore 或文件 fd。
+- 分别验证 Auto 内建、暂停/倒计时/切模式/回放松开、手动 OR、录音踏板与导出、底栏 32px、五项刷新保留。
+- 只读 Croatian-Rhapsody.mid.mid，曲谱延音与 Auto 采样均存在 effectiveSustain=false，持续延音对照常亮。
+- 真实截图、bounding rect、采样 JSON、WAV/MP3 与报告统一保存到 next-sustain-gap。
