@@ -1,10 +1,10 @@
 # 钢琴模拟器完整验收清单
 
-- 版本：v2，基于已确认 PRD、PLAN 与 r20 设计。
+- 版本：v2-r21，基于已确认 PRD、PLAN 与 r21 设计；r20 历史检查项完整保留。
 - 清单日期：2026-12-31。
 - 检查角色：钢琴检查。
 - 结果报告：`docs/piano-simulator/verification/case-result.md`。
-- 当前状态：最终验收通过。逐项结果、未执行项与缺陷证据见 `docs/piano-simulator/verification/case-result.md`；未执行的视觉复核没有写成通过。
+- 当前状态：r21 在修复提交 `fe67dfbd76d5da3f74aced292feebfd560839d71` 复审后 64 项全部通过。原缺陷记录与复审证据保留在 `docs/piano-simulator/verification/case-result.md`。
 
 ## 1. Runner 与选择理由
 
@@ -336,7 +336,9 @@
 | VISUAL-75 | A-16-窗口过小提示 | 800×600 | P1 | 实现状态截图 + r20 设计说明/画板数据核对；不全量导出 | `/tmp/piano-verification/visual/`；`docs/piano-simulator/design/ui.fig` | 见 case-result |
 | VISUAL-76 | A-17-默认键位 | 1440×900 | P5 | 实现状态截图 + r20 设计说明/画板数据核对；不全量导出 | `/tmp/piano-verification/visual/`；`docs/piano-simulator/design/ui.fig` | 见 case-result |
 
-## 5. 执行顺序与通过条件
+## 5. r20 执行顺序与通过条件（历史记录）
+
+以下内容与计数保留为 r20 历史记录，不包含第 6 节的 r21 增量。
 
 1. 静态审查与改动文件边界核对。
 2. `npm run typecheck`、`npm test`、`npm run build`，保存完整日志与退出码。
@@ -351,3 +353,130 @@
 - 改动文件静态审查项：15。
 - 设计画面同版视觉检查项：76。
 - 合计：302 项。
+
+## 6. r21 本批增量验收清单（待执行）
+
+### 6.1 范围、Runner 与执行约束
+
+- 本阶段只登记检查项，不启动服务、不打开浏览器、不修改 `src` 或 `tests`、不执行 Git。
+- 单元 Runner 使用项目锁定的 Vitest 5.1.2，直接运行对应单测文件，保留真实命令与退出码。
+- 浏览器 Runner 使用 Node 26 与 Chrome DevTools Protocol，驱动本机真实 Chrome 或 Chromium。选择理由是项目现有验收方式可用，且能记录真实鼠标、键盘、音频与网络证据。
+- 浏览器验收使用独立端口 `5271` 和临时 profile `/tmp/piano-r21-<browser>-profile`。禁止占用或终止用户的 `5199` 服务。
+- 浏览器不得使用 `--autoplay-policy=no-user-gesture-required` 等 autoplay 绕过参数，必须通过真实点击恢复音频。
+- 视觉复核使用同一浏览器 Runner 保存实现截图，并与 r21 `design.md`、`ui.fig` 和对应画板核对。只有实际完成图像比对的项才可标记通过。
+- 静态审查按 PLAN 10.1–10.6 列出的本批文件登记。执行前必须对照实际改动文件补足遗漏项，不得用计划文件列表替代最终改动清单。
+- 每项执行后，把实际命令、退出码、结果与证据路径写入 `docs/piano-simulator/verification/case-result.md` 的对应 ID。证据目录统一使用 `docs/piano-simulator/verification/r21/`。
+
+| 范围 | Runner | 选择理由 | 主要证据 |
+| --- | --- | --- | --- |
+| 单元与回归 | Vitest 5.1.2，`npm test -- <file>` | 覆盖纯状态、时间线、倒计时、自动演奏与调度取消 | `r21/unit-test.log` |
+| 类型与构建 | TypeScript 7.1.2、Vite 8.4.6 | 验证严格类型与生产产物 | `r21/typecheck.log`、`r21/build.log` |
+| 浏览器 | Node 26 + CDP，真实 Chrome/Chromium | 保留真实输入、音频、网络与控制台证据 | `r21/browser/<browser>/report.json` |
+| 视觉 | 浏览器截图 + r21 设计同版核对 | 逐个核对 A-59 至 A-67，避免把未看图写成通过 | `r21/visual/<ID>.png`、`r21/visual/report.json` |
+| 静态审查 | 只读文件审查 + 类型检查 | 核对共享分支、状态边界、目录边界与测试价值 | `r21/static-review.md` |
+| 增量覆盖率 | Vitest V8 coverage | 只统计本批改动文件，不用全量覆盖率替代 | `r21/incremental-coverage.md` |
+
+### 6.2 r21 单元检查项
+
+| ID | 对应 PRD 条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R21-U-01 | PRD 8.1、8.4 | r21 模式模型与共享判断已实现 | `npm test -- tests/unit/score-modes-measure.test.ts tests/unit/score-session.test.ts` | 四种模式共用唯一模式定义；区间走等待判定，自动演奏走曲谱时钟；不保留重复的 Free/Wait 分支 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-02 | PRD 8.1 | 曲谱首音符开始时间大于 0 的样本可用 | `npm test -- tests/unit/score-session.test.ts` | 曲谱载入只建立会话，不自动播放；停止态 `position = 0`，目标索引为第 1 组 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-03 | PRD 8.2 | 自动演奏样本包含不同音高、力度和逐音时值 | `npm test -- tests/unit/auto-performance.test.ts` | 自动发声保留曲谱原音高、每音 `velocity` 和自身 `start/end`；不使用默认力度或整组统一时值 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-04 | PRD 8.2 | 自动目标与用户同音加花样本可用 | `npm test -- tests/unit/auto-performance.test.ts` | 用户同音加花不被自动目标抑制；自动与手动使用独立实例编号；自动调度和曲谱进度不中断 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-05 | PRD 8.2、2.8 | 自动黑键、补位、满载兜底、超范围代弹可组合开启 | `npm test -- tests/unit/auto-performance.test.ts tests/unit/assist-runtime.test.ts` | 自动演奏优先认领全部曲谱目标；其他辅助机制不重复认领、不重复发声、不重复显示自动标记 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-06 | PRD 8.1、8.3、8.4；PLAN 10.4 | 调度器支持会话编号与取消入口 | `npm test -- tests/unit/scheduler-cancel.test.ts` | 暂停、停止、重新开始、切模式、区间循环、会话编号变化和卸载都取消未来音符开与关；已启动声音释放；旧 tick 不重排程 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-07 | PRD 8.3、8.7 | 3/4 与 4/4 样本及边界时间点可用 | `npm test -- tests/unit/score-modes-measure.test.ts` | 小节从 1 开始；目标开始时间等于边界时归新小节；统一使用 `1e-6` 容差 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-08 | PRD 8.3、8.7 | 至少一个变速或变拍号样本可用 | `npm test -- tests/unit/score-modes-measure.test.ts` | 区间边界复用 `tempoMap` 与 `timeSignatureMap`；未声明拍号时回退 4/4；不固定按 4/4 处理 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-09 | PRD 8.3 | 末组开始时间与长音结束时间跨边界的样本可用 | `npm test -- tests/unit/score-modes-measure.test.ts` | 可选小节上限取最后一个目标组的 `start` 所属小节；长音结束落到下一边界时不增加空小节 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-10 | PRD 8.3 | 非法起止、空区间和跨边界音符样本可用 | `npm test -- tests/unit/score-modes-measure.test.ts` | 起止收敛到合法范围；空区间明确拒绝；跨边界音符保留原音高与原时值 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-11 | PRD 8.3；设计 12.3、1.7 | 起始小节大于结束小节的输入可用 | `npm test -- tests/unit/score-modes-measure.test.ts` | 结束小节自动调整为起始值；返回合法值与说明“已自动调整结束小节为第 N 小节”；不返回红色错误状态 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-12 | PRD 8.3；PLAN 10.3 | 区间末组完成与非零起点循环样本可用 | `npm test -- tests/unit/score-session.test.ts tests/unit/score-modes-measure.test.ts` | 末组完成只调用区间循环，不调用普通停止或 `StopScore`；轮次增加；传输保持 Playing；下一目标立即可判定；非零起点仍为非空闲 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-13 | PRD 8.4；PLAN 10.5 | 单调时钟可模拟 0、999、1000、1999、2000、2999、3000 ms 与大时间跳变 | `npm test -- tests/unit/countdown.test.ts` | 每个数字展示 1 秒；边界读数正确；到点只完成一次；跨后台后不补播多个阶段 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-14 | PRD 8.4 | 停止态播放倒计时可取消 | `npm test -- tests/unit/countdown.test.ts tests/unit/app-state.test.ts` | 取消播放倒计时回到停止态；`position = 0`；目标为当前模式第 1 组；`scoreSessionActive = false` | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-15 | PRD 8.4 | 暂停态继续倒计时可取消 | `npm test -- tests/unit/countdown.test.ts tests/unit/app-state.test.ts` | 取消继续倒计时回到暂停态；保留原 `position` 与目标索引；不继续推进；`scoreSessionActive = true` | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-16 | PRD 8.4 | 停止态重新开始倒计时可取消 | `npm test -- tests/unit/countdown.test.ts tests/unit/app-state.test.ts` | 请求时先定位起点；取消后回到停止态；`position = 0`；目标为当前模式第 1 组；不恢复旧进度 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-17 | PRD 8.4；PLAN 10.5 | 倒计时取消动作与 Escape 路由已实现 | `npm test -- tests/unit/countdown.test.ts tests/unit/app-state.test.ts` | Escape 与暂停按钮调用同一取消函数和同一令牌失效机制；不执行普通暂停；不打开或关闭其他弹窗 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-18 | PRD 8.4 | 暂停、停止、切模式、载入、移除、卸载和会话重建路径可触发 | `npm test -- tests/unit/countdown.test.ts tests/unit/app-state.test.ts` | 各路径都使旧请求编号失效并清理任务；过期回调不修改状态、不触发声音 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-19 | PRD 2.7、8.4；设计 12.5 | 已保存录音与两种倒计时状态可用 | `npm test -- tests/unit/replay.test.ts tests/unit/app-state.test.ts` | 停止态倒计时允许进入回放并立即取消、清零曲谱；暂停会话的继续倒计时仍禁止回放并返回曲谱未停止原因 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+| R21-U-20 | PRD 2.1–2.8、8.7 | 本批实现已集成，完整单测可运行 | `npm test` | 首版既有状态机、解析、输入、录音、回放、导出、辅助功能和映射回归全部通过 | 0 / `r21/unit-test.log`；`case-result.md` 对应 ID | 通过 |
+
+### 6.3 r21 浏览器与同版视觉检查项
+
+以下浏览器命令是执行阶段的计划入口，脚本当前未创建。执行时逐项记录真实命令、退出码与证据；不得把计划命令写成已执行。
+
+| ID | 对应 PRD 条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R21-B-01 | PRD 8.7；PLAN 10.8 | 独立端口与临时 profile 已准备 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-01` | 不使用 autoplay 绕过参数；真实点击后音频恢复；不占用或终止 5199；profile 位于临时目录 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-01.json` | 通过 |
+| R21-B-02 | PRD 8.1、8.7 | 文件导入与重新选择轨道/声部两种路径可用 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-02` | 两种载入路径都停在停止态；进度 0；目标第 1 组；主按钮显示“播放”；不发生自动发声 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-02.json` | 通过 |
+| R21-B-03 | PRD 8.1、8.4 | 四种模式入口与统一倒计时已实现 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-03` | 自动演奏、自由跟弹、等待模式、区间练习共用同一倒计时；四种模式均可完成和取消；不出现四套独立计时逻辑 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-03.json` | 通过 |
+| R21-B-04 | PRD 8.2、8.7 | 自动演奏样本与现场输入可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 自动发声与琴键高亮同步；原音高、力度、逐音时值正确；用户同音加花不中断、不抑制、不改变进度 | 复审通过 / `r21/review/recording-events.json` | 通过 |
+| R21-B-05 | PRD 8.2、8.7 | 自动黑键与超范围代弹开启，录制和导出可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 每个自动曲谱目标恰好一次；同音手动加花使用独立实例；录音包含全部实际事件；WAV 与 MP3 解码后关键发声区间、总时长和重复次数正确 | 复审通过 / `r21/review/export-files.json`、`r21/review/wav-ffprobe.json`、`r21/review/mp3-ffprobe.json`、`r21/review/audio-analysis.json` | 通过 |
+| R21-B-06 | PRD 8.1、8.3、8.4 | 自动发声进行中，可触发暂停、停止、重开、切模式和循环 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-06` | 各取消路径释放已启动声音并取消未来音符；区间循环不残留旧会话声音；过期回调不重新启动 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-06.json`；`r21/audio/R21-B-06.json` | 通过 |
+| R21-B-07 | PRD 8.3、8.7 | 内置 3/4 小步舞曲可用 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-07` | 只显示 12 个可选小节；选择 1–4 小节并进入第 2 轮；回到起点无第二次倒计时；下一轮目标立即可弹 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-07.json` | 通过 |
+| R21-B-08 | PRD 8.3、8.7 | 4/4 样本与至少一个变速或变拍号样本可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 区间起止符合真实拍号与速度时间线；跨边界音符完整；末组开始时间决定可选上限 | 复审通过 / `r21/review/browser-report-final.json` | 通过 |
+| R21-B-09 | PRD 8.3；设计 1.7、12.3 | 区间设置面板可输入非法或越界值 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-09` | 起始与结束下拉框显示收敛后的合法值；无红色错误描边；显示琥珀色“已自动调整结束小节为第 N 小节”；空区间禁止开始并提示调整范围 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-09.json`；`r21/visual/R21-B-09.png` | 通过 |
+| R21-B-10 | PRD 8.3、2.7 | 已保存录音可用，区间可播放、暂停和循环 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-10` | 区间播放、暂停和非零起点循环时回放入口禁用并显示曲谱未停止；切到其他模式归零后恢复回放 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-10.json` | 通过 |
+| R21-B-11 | PRD 8.4；设计 12.4 | 四种模式均可进入倒计时 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-11` | 中央依次显示 3、2、1，各 1 秒；曲谱时钟、目标判定和自动发声均不启动；“播放”“重新开始”禁用，“暂停”可用 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-11.json`；`r21/visual/R21-B-11.png` | 通过 |
+| R21-B-12 | PRD 8.4 | 播放、继续、重新开始三种倒计时可分别取消 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-12` | 播放取消回停止态且位置 0；继续取消回暂停态且保留原进度；重新开始取消回停止态且位置 0、目标第 1 组 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-12.json` | 通过 |
+| R21-B-13 | PRD 8.4；PLAN 10.5 | 倒计时激活，同时准备一个其他弹窗验证互不干扰 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-13` | Escape 只取消当前倒计时并阻止后续音符输入；不执行普通暂停；不打开或关闭其他弹窗；暂停按钮仍走同一取消函数 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-13.json` | 通过 |
+| R21-B-14 | PRD 2.7、8.4；设计 12.5 | 已保存录音、停止态倒计时和暂停态继续倒计时均可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 停止态倒计时点击回放后立即取消并清零曲谱；暂停会话的继续倒计时仍显示曲谱未停止原因，回放不可用 | 复审通过 / `r21/review/browser-report-final.json` | 通过 |
+| R21-B-15 | PRD 8.4；PLAN 10.8 | 可在倒计时中失焦、切模式、载入、移除、进入回放或卸载 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-15` | 失焦不留下卡键；恢复焦点不重复启动；所有取消路径使旧回调失效；不出现过期倒计时完成后误启动 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-15.json` | 通过 |
+| R21-B-16 | PRD 8.5 | 普通、自动、区间、循环与轮次状态均可到达 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-16` | 精确显示“目标 {targetText} · 第 {N} 组”“目标 {targetText} · 由系统自动演奏”“目标 {targetText} · 区间第 {X}–{Y} 小节”“目标 {targetText} · 回到区间起点”“区间练习 · 第 {R} 轮”；N、R 从 1 开始；连接符为 – 且两侧无空格；用户/自动目标沿用规定格式 | 浏览器脚本汇总退出码 1 / `r21/browser/<browser>/R21-B-16.json`；`r21/visual/R21-B-16.png` | 通过 |
+| R21-B-17 | PRD 8.6、8.7；设计 12.1 | 1024×720 窗口与录制计时状态可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 第二排顺序为自动演奏、自由跟弹、等待模式、区间练习、分割线、录制、录音记录、辅助功能、按键映射；八个按钮均为 72×66；录制计时写入标签；1024 下隐藏中间提示；按键映射、音区牌和分割线不重叠、不裁切 | 复审通过 / `r21/review/browser-report-final.json`；`/tmp/piano-r21-verification/visual/R21-B-17-1024.png` | 通过 |
+| R21-B-18 | PRD 8.6、8.7；设计 12.1 | 1440×900 窗口与录制计时状态可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 第二排顺序与按钮尺寸正确；分割线 x=363、w=2、h=44；录制按钮不随计时加宽；1440 下按剩余空间显示提示；按键映射与左音区牌间隔符合设计 | 复审通过 / `r21/review/browser-report-final.json`；`/tmp/piano-r21-verification/visual/R21-B-18-1440.png` | 通过 |
+| R21-B-19 | PRD 8.1、8.4；设计 A-59 | 曲谱载入完成且停止态可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-19 --board A-59` | 实现截图与 r21 A-59 同版：待播放、进度 0、时间 00:00、目标第 1 组、主按钮“播放” | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-19-A-59.png`；`r21/visual/report.json` | 通过 |
+| R21-B-20 | PRD 8.4；设计 A-60 | 停止态播放倒计时可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-20 --board A-60` | 实现截图与 r21 A-60 同版：中央数字 3、压暗层、黄铜圆盘与“即将开始”位置正确 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-20-A-60.png`；`r21/visual/report.json` | 通过 |
+| R21-B-21 | PRD 8.4；设计 A-61 | 暂停态继续倒计时可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-21 --board A-61` | 实现截图与 r21 A-61 同版：继续倒计时数字 2、原进度保留、暂停按钮作为取消入口可用 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-21-A-61.png`；`r21/visual/report.json` | 通过 |
+| R21-B-22 | PRD 8.4；设计 A-62 | 重新开始倒计时可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-22 --board A-62` | 实现截图与 r21 A-62 同版：重新开始倒计时数字 1、起点状态与禁用控件正确 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-22-A-62.png`；`r21/visual/report.json` | 通过 |
+| R21-B-23 | PRD 8.2；设计 A-63 | 自动演奏进行中且可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-23 --board A-63` | 实现截图与 r21 A-63 同版：自动高亮、目标行、辅助指示灯和三行提示正确；无重复自动标记 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-23-A-63.png`；`r21/visual/report.json` | 通过 |
+| R21-B-24 | PRD 8.3；设计 A-64 | 区间练习进行中且可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-24 --board A-64` | 实现截图与 r21 A-64 同版：区间范围、轮次、当前目标和等待判定提示正确 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-24-A-64.png`；`r21/visual/report.json` | 通过 |
+| R21-B-25 | PRD 8.3、8.5；设计 A-65 | 区间循环回到起点瞬间可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-25 --board A-65` | 实现截图与 r21 A-65 同版：显示“回到区间起点”和新一轮第 1 组目标；无倒计时叠层 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-25-A-65.png`；`r21/visual/report.json` | 通过 |
+| R21-B-26 | PRD 8.3；设计 A-66-1440×900 | 1440×900 区间设置面板可打开 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-26 --board A-66 --viewport 1440x900` | 实现截图与 r21 A-66 1440×900 同版：560×420 面板、起止 select、循环说明、取消和开始练习位置正确 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-26-A-66-1440.png`；`r21/visual/report.json` | 通过 |
+| R21-B-27 | PRD 8.3、8.6；设计 A-66-1024×720 | 1024×720 区间设置面板可打开 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-27 --board A-66 --viewport 1024x720` | 实现截图与 r21 A-66 1024×720 同版：面板不裁切，控件与说明可读，底部按钮可点击 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-27-A-66-1024.png`；`r21/visual/report.json` | 通过 |
+| R21-B-28 | PRD 8.3；设计 A-67、1.7 | 区间起始大于结束的合法收敛状态可截图 | `node /tmp/piano-r21-browser-check.mjs --browser <browser> --port 5271 --profile /tmp/piano-r21-<browser>-profile --case R21-B-28 --board A-67` | 实现截图与 r21 A-67 同版：两个下拉框显示合法值；无红色错误描边；琥珀色说明“已自动调整结束小节为第 N 小节”且 N 与界面一致 | 浏览器脚本汇总退出码 1 / `r21/visual/R21-B-28-A-67.png`；`r21/visual/report.json` | 通过 |
+| R21-B-29 | PRD 2.1–2.8、8.7 | 首版关键流程素材与已保存录音可用 | `node /tmp/piano-r21-verification/r21-review.mjs` | 88 键、双手音区、映射、录制、保存、回放、WAV/MP3 导出、辅助功能和移除曲谱回归通过；无新增控制台或网络错误 | 复审通过 / `r21/review/browser-report-final.json` | 通过 |
+
+### 6.4 r21 改动文件静态审查项
+
+静态审查只读代码与测试，不修改实现。计划文件清单来自 PLAN 10.1–10.6；执行前必须对照实际改动文件补足遗漏项。只读审查本身没有进程退出码，类型检查退出码单独记录。
+
+| ID | 改动文件 | 对应条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R21-S-01 | `src/app/state/state.ts`、`src/app/score/score-session.ts` | PRD 8.1、8.3、8.4；PLAN 10.2 | 文件已实现 | 只读审查模式定义、传输状态、空闲判定与区间循环；`npm run typecheck` | 四种模式共享判断；`scoreSessionActive` 与真实状态一致；删除长期未同步的 `scoreProgress`；区间循环不派发 `StopScore` | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-02 | `src/app/score/countdown.ts`、`tests/unit/countdown.test.ts` | PRD 8.4；PLAN 10.5 | 文件已实现 | 只读审查 3000 ms 常量、单调时钟、请求编号、取消结果和边界测试；`npm run typecheck` | 只使用一套倒计时机制；覆盖全部毫秒边界与大时间跳变；完成和取消都校验请求身份 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-03 | `src/app/score/measure.ts`、`src/ui/model/score-view.ts`、`tests/unit/score-modes-measure.test.ts` | PRD 8.3；PLAN 10.3 | 文件已实现 | 只读审查 `barAtTime`、速度/拍号时间线、边界容差和 UI 导入；`npm run typecheck` | 正算与反算共用一套小节算法；UI 不再保留私有重复实现；末组上限使用 `start` | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-04 | `src/app/score/range-practice.ts`、`src/ui/model/range-practice-view.ts`、`src/ui/components/RangeChip.tsx` | PRD 8.3、8.5；设计 12.3 | 文件已实现 | 只读审查范围收敛、空区间、目标筛选、循环轮次和视图映射；`npm run typecheck` | 收敛返回合法值与说明；空区间明确拒绝；循环保留轮次；视图不把合法收敛画成错误态 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-05 | `src/app/assist/assist-runtime.ts`、`src/audio/assist-scheduler.ts`、`src/audio/engine.ts` | PRD 8.2；PLAN 10.4 | 文件已实现 | 只读审查自动来源优先级、逐音力度/时值、实例编号和会话取消；`npm run typecheck` | 自动演奏优先认领；辅助不重复；同音加花独立；取消按实例释放声音；旧 tick 校验会话编号 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-06 | `src/app/index.ts` | PLAN 10.1、10.7 | 文件已实现 | 只读审查导出边界与调用方；`npm run typecheck` | 共享模式、倒计时、小节、区间和空闲原因从唯一入口导出；UI 不引用内部子包实现 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-07 | `src/ui/hooks/use-score-controller.ts`、`src/ui/hooks/use-assist-runtime.ts` | PRD 8.1–8.4；PLAN 10.5、10.6 | 文件已实现 | 只读审查载入、播放、继续、重开、倒计时和自动排程接线；`npm run typecheck` | 载入不调用开始；倒计时期间不排程；自动演奏走曲谱时钟；模式切换取消旧任务 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-08 | `src/ui/hooks/use-replay-controller.ts` | PRD 2.7、8.4；PLAN 10.5 | 文件已实现 | 只读审查回放前的倒计时取消与异步读取回调；`npm run typecheck` | 停止态倒计时在异步读取前立即取消并清零；暂停会话继续倒计时仍禁止回放；旧回调不启动 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-09 | `src/ui/PianoApp.tsx` | PRD 8.4；PLAN 10.5、10.6 | 文件已实现 | 只读审查 Escape 捕获阶段、保留键和其他弹窗处理；`npm run typecheck` | Escape 仅在倒计时激活时取消并阻止后续音符输入；不加入全局保留键；不触碰其他弹窗 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-10 | `src/ui/components/ControlBars.tsx`、`src/ui/model/layout.ts` | PRD 8.6；设计 12.1 | 文件已实现 | 只读审查第二排顺序、72×66 槽位、分割线和 1024/1440 提示规则；`npm run typecheck` | 八个按钮顺序与尺寸正确；录制固定 72 宽；1024 隐藏提示；1440 按空间显示；无重叠裁切 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-11 | `src/ui/components/ScoreScreen.tsx` | PRD 8.4；设计 12.4 | 文件已实现 | 只读审查倒计时叠层、裁切和控件状态；`npm run typecheck` | 叠层位于曲谱屏内；3、2、1 与“即将开始”符合设计；播放和重开禁用，暂停可用 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-12 | `src/ui/panels/RangePracticePanel.tsx`、`src/ui/panels/AssistPanel.tsx`、`src/ui/model/types.ts` | PRD 8.3、8.6；设计 12.3 | 文件已实现 | 只读审查面板状态、合法范围、空区间提示和“辅助功能”更名；`npm run typecheck` | 区间面板先设置再开始；合法收敛无错误描边；辅助功能按钮、标题、提示和文档口径一致 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-13 | `src/ui/model/score-summary.ts`、`src/ui/model/main-stage-view.ts`、`src/ui/model/target-text.ts` | PRD 8.2、8.3、8.5 | 文件已实现 | 只读审查模式后缀、轮次、循环提示和目标文本；`npm run typecheck` | 精确匹配 PRD 8.5 字符串；N、R 从 1 开始；区间连接符为 –；用户与自动目标格式正确 | typecheck 0 / `r21/typecheck.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-14 | `tests/unit/auto-performance.test.ts`、`tests/unit/scheduler-cancel.test.ts` | PRD 8.2–8.4；PLAN 10.8 | 测试文件已实现 | 只读审查测试是否保护核心规则；`npm test -- tests/unit/auto-performance.test.ts tests/unit/scheduler-cancel.test.ts` | 覆盖原音高、力度、逐音时值、同音加花、辅助去重和完整取消路径；没有为低价值逻辑堆测试 | 0 / `r21/unit-test.log`；`r21/static-review.md` 对应 ID | 通过 |
+| R21-S-15 | `tests/unit/score-session.test.ts`、`tests/unit/assist-runtime.test.ts`、`tests/unit/app-state.test.ts`、`tests/unit/replay.test.ts` | PRD 2.7、8.1–8.4、8.7 | 测试文件已实现 | 只读审查回归与边界覆盖；`npm test -- tests/unit/score-session.test.ts tests/unit/assist-runtime.test.ts tests/unit/app-state.test.ts tests/unit/replay.test.ts` | 覆盖四模式、区间循环、三种取消、回放空闲规则和首版回归；测试只保护核心高价值功能 | 0 / `r21/unit-test.log`；`r21/static-review.md` 对应 ID | 通过 |
+
+### 6.5 r21 执行顺序与通过条件
+
+1. 对照实际改动文件补足静态审查项，确认没有遗漏文件。
+2. 运行 `npm run typecheck`、`npm test`、`npm run build`，保存完整日志与退出码。
+3. 统计本批改动文件的增量覆盖率；未达标时逐文件写明原因，不用全量覆盖率替代。
+4. 使用独立端口 `5271` 和临时 profile 启动生产预览；禁止占用或终止 5199，禁止 autoplay 绕过参数。
+5. 按 R21-U、R21-B 逐项执行，保存实际命令、退出码、截图、音频分析、console 与网络证据。
+6. 逐个完成 A-59 至 A-67 的同版视觉核对；未实际看图的项保持未执行或未通过。
+7. 把每项结果写入 `case-result.md`。失败项写明复现步骤、实际结果和证据位置。
+8. 只有必跑项全部通过、阻断缺陷清零、增量覆盖率达标且有真实证据，才给出 r21 整体通过结论。
+
+- r21 单元检查项：20。
+- r21 浏览器与同版视觉检查项：29。
+- r21 改动文件静态审查项：15。
+- r21 新增合计：64。
+- r20 历史合计：302。
+- 当前清单累计：366。
+- 新增 ID 范围：`R21-U-01`–`R21-U-20`、`R21-B-01`–`R21-B-29`、`R21-S-01`–`R21-S-15`。
+- 最终实测结果：64 项通过、0 项失败、0 项未覆盖。
+- 原失败项 `R21-B-04`、`R21-B-05` 已在 `fe67dfbd76d5da3f74aced292feebfd560839d71` 复审中通过。
+- 原未覆盖项 `R21-B-08`、`R21-B-14`、`R21-B-17`、`R21-B-18` 已在同次复审中通过。

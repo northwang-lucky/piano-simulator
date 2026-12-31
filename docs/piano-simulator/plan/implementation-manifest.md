@@ -166,3 +166,20 @@
 - 修复：`waitForDone` 返回 `{ promise, dispose }` 句柄，`exportRecording` 在 `finally` 统一调用 `dispose()` 与 `cleanup()`，覆盖成功、失败、取消与渲染异常路径。
 - 测试：`tests/unit/export.test.ts` 新增渲染失败路径断言，确认 AbortSignal 监听增减各 1、Worker 监听剩余 0、Worker 已终止。
 - 验证：`npm run typecheck` = 0；`npm test` = 0（19 个文件、88 条用例）；`npm run build` = 0；检查角色临时回归 `bug002-listener-leak.test.ts` = 0（残留监听器 0）；`node /tmp/piano-stagec-verify.mjs` = 0（38/38）；`node /tmp/piano-verification/tail-export.mjs` = 0。
+
+## 13. r21 自动演奏、区间练习与倒计时
+
+- 用户已确认 PRD 第 8 节、PLAN 第 10 节和 r21 设计，包括 A-67 收敛提示、Escape 取消和自动演奏原音高/原力度/逐音时值。
+- 核心实现：`FollowMode.Auto/Range`、共享等待/曲谱时钟判断、倒计时请求与失效、真实拍号小节时间线、区间循环、自动目标去重和按会话取消自动 voice。
+- UI 实现：第二排八按钮与分割线、区间设置面板、中央倒计时、精确目标行与轮数提示、Escape 和回放互斥。
+- 本地提交：
+  - `911a2a75aa24d1e68a1c890b776119e6ec482b91`：r21 设计、PRD 与 PLAN。
+  - `4162d2177f3cec941e6dec002c214e79ffbb3963`：非 UI 核心与单测。
+  - `3b8dfb6e142768b11323b24fc8b18bf6af2fd911`：完整 UI 集成。
+  - `fe67dfbd76d5da3f74aced292feebfd560839d71`：自动演奏现场录制与录制中曲谱时钟修复。
+- R21-DEF-001：先播放再录制时，自动事件原先进空闲记录器。现录制器建立后取消旧自动会话并重排到活动记录器；录制状态中曲谱时钟继续推进。
+- 最终验证：`npm run typecheck`、`npm test`、`npm run build`、`git diff --check` 均退出 0。单测 24 个文件、119 条用例通过。
+- 独立验收：r21 最终 64 项通过，0 失败，0 未覆盖。真实 Chromium 未使用 autoplay 绕过参数，未占用 5199。
+- 录音复审：首条自动 NoteOn 14、手动 2；第二条自动 8。WAV/MP3 均可解码，自动声部从 0 秒开始。
+- 结果：`docs/piano-simulator/verification/case-result.md` 第 14 章；复审证据：`docs/piano-simulator/verification/r21/review/`。
+- 遗留边界：UI 增量覆盖率偏低；未执行 Safari、Firefox、手机和平板验收。

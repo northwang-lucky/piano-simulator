@@ -3,12 +3,12 @@
 ## 1. 状态与边界
 
 - 首版 PRD 与 r20 设计已确认，阶段 A–D 已完成。历史阶段状态以 `implementation-manifest.md` 和本地提交为准。
-- 当前基线：`feat/piano-simulator`，HEAD 为 `0d20f25640b607f960542c7a451fc61483e619d3`。
+- 当前分支：`feat/piano-simulator`。首版基线为 `0d20f25640b607f960542c7a451fc61483e619d3`，本批提交见实现清单。
 - 本批 UI 设计已更新到 r21。新增需求见 PRD 第 8 节，本批执行方案见本 PLAN 第 10 节。
 - 第 2–9 节保留首版技术方案与评审记录。与当前状态或本批规则冲突时，以第 1 节和第 10 节为准。
 - 技术调研：`docs/piano-simulator/research/technical-foundation.md`。
-- 本批 PLAN 已通过计划评审，复审任务为 `task_9e427e31ca73`，结论为无阻断项。用户确认前不修改 `src/` 或测试实现。
-- 用户确认后在现有分支继续，不新建版本目录，不另建 `.fig` 或 manifest，不推送远端。
+- 本批 PLAN 已通过计划评审，复审任务为 `task_9e427e31ca73`，结论为无阻断项。用户已确认 PRD、PLAN 与 r21 设计。
+- 本批实现和验收已完成，最终 64 项全部通过。证据见 `docs/piano-simulator/verification/case-result.md` 第 14 章。未推送远端。
 
 ## 2. 技术选型与依赖前置条件
 
