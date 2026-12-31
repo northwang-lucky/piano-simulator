@@ -1,0 +1,115 @@
+name: Build Desktop Packages
+
+# 触发方式：
+# 1) 手动在 GitHub Actions 页面运行（工作流进入默认分支后可直接用 workflow_dispatch）；
+# 2) 推送到 feat/** 分支（本需求开发期不碰 main 也能真实触发打包）；
+# 3) 推送 v* 标签：四种架构全部打包通过后自动创建/更新 GitHub Release 并附上安装包；
+# 4) 面向 main 的 Pull Request 自动构建验证并上传构建产物。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feat/**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x86_64
+            runner: windows-2022
+            platform: win
+            target: nsis
+            arch: x64
+            ext: exe
+          - name: windows-x86
+            runner: windows-2022
+            platform: win
+            target: nsis
+            arch: ia32
+            ext: exe
+          - name: macos-intel-x64
+            runner: macos-15-intel
+            platform: mac
+            target: dmg
+            arch: x64
+            ext: dmg
+          - name: macos-apple-arm64
+            runner: macos-15
+            platform: mac
+            target: dmg
+            arch: arm64
+            ext: dmg
+    env:
+      # 未配置代码签名证书时关闭自动证书查找，避免 CI 因找不到身份失败。
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build renderer bundle
+        run: npm run build
+
+      - name: Package installer with electron-builder
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --${{ matrix.platform }} ${{ matrix.target }} --${{ matrix.arch }} --publish never
+
+      - name: Verify artifact architecture and format
+        id: verify
+        shell: bash
+        run: node scripts/verify-desktop-artifact.mjs --platform=${{ matrix.platform }} --arch=${{ matrix.arch }} --ext=${{ matrix.ext }} --release-dir=release --output-file=artifact-path.txt
+
+      - name: Upload verified installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: piano-simulator-${{ matrix.name }}
+          path: ${{ steps.verify.outputs.artifact }}
+          if-no-files-found: error
+
+# 上面 Verify 步骤通过 GITHUB_OUTPUT 设置 artifact 输出，便于只上传已核验的安装包本体。
+
+  release:
+    name: Attach packages to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all verified packages
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Create or update release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh packages/
+          gh release create "$GITHUB_REF_NAME" packages/* --title "Piano Simulator $GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" packages/* --clobber
