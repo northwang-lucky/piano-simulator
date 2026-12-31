@@ -8,8 +8,9 @@
 - 第 2–9 节保留首版技术方案与评审记录。与当前状态或本批规则冲突时，以第 1 节和第 10 节为准。
 - 技术调研：`docs/piano-simulator/research/technical-foundation.md`。
 - r21 PLAN 已通过评审并完成验收，用户已确认 PRD、PLAN 与 r21 设计。
-- 力度批次已完成实现和独立验收，最终 47 项全部通过。`src/`、`tests/` 与文档提交见实现清单。
-- r21 历史证据引用仅作记录。本批新证据一律写仓库外 `/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`，不得重建仓库内 verification 目录。
+- r22 已完成实现和独立验收，最终 47 项全部通过。
+- 当前 r23 已完成实现和独立验收，最终 42 项全部通过。`src/`、`tests/` 与文档提交见实现清单。
+- 历史证据引用仅作记录。本批新证据一律写仓库外 `/Users/bytedance/.minimax/workspace/piano-verification-evidence/next-sustain-gap/`，不得重建仓库内 verification 目录。
 
 ## 2. 技术选型与依赖前置条件
 

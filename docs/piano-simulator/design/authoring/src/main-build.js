@@ -178,7 +178,8 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
   // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
+  // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: statusBarItems(S) });
+  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, items: statusBarItems(S) });
   return holder;
 }

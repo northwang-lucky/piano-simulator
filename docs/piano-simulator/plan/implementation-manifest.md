@@ -200,3 +200,18 @@
 - 证据目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。结果：`case-result.md`，补验：`rerun/`，真实截图：`visual/`。
 - 验收产物只保存在仓库外，仓库内未重建 `docs/piano-simulator/verification/`。
 - 未执行 Safari、Firefox、手机和平板验收；本批未实现下一批功能。
+
+## 15. r23 自动延音、底栏间距、辅助持久化与方案 B
+
+- Auto 内建曲谱延音：辅助关闭时也按方案 B 踩松，暂停/停止/倒计时/切模式/回放立即松开，手动空格可叠加，回放只按录音事件。
+- 方案 B：真实拍点最低起音，空拍/变化/满 2 拍换段，提前量 min(0.15 秒、拍间隔×0.5)，所有段 up > down。Croatian 输出 297 段，曲谱延音与 Auto 均采到周期性 false。
+- 底栏两项改 flex-start，固定 LED_ITEM_GAP = 32px，60px 与 statusY 不变，1440/1024 实测间距精确 32px。
+- 辅助五项使用 piano-simulator.assist.v1 持久化，逐字段回退，真实 reload 保留，恢复默认映射不清辅助。
+- 本地提交：
+  - `7bc7d8f28c32efd4a8c15520042cd41803ba0af8`：需求与计划。
+  - `07fe9fc`：方案 B、存储与核心单测。
+  - `0b249c9bbf2345f8d1974ca80bf7714affdb0d66`：Auto 延音、底栏和设置接线。
+- 验证：28 个文件、148 条用例通过；typecheck/test/build/diff check 均退出 0；最终独立验收 42/42。
+- 证据：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/next-sustain-gap/`。总报告 `case-result.md`，真实截图在 `browser/`，音频分析在 `audio/`。
+- 键盘脚本问题：虚拟键码在 Chromium/macOS 产生额外原生事件，改用仅 code/key 的 rawKeyDown 后通过，不是产品缺陷。
+- 验收产物全部在仓库外，仓库内未创建 `docs/piano-simulator/verification/`。未执行 Safari、Firefox、手机和平板验收。

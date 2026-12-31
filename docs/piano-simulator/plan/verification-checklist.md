@@ -1,12 +1,14 @@
 # 钢琴模拟器完整验收清单
 
-- 版本：v2-r22-final-merged，基于最终力度批次规格、PRD 第 9 节、PLAN 第 11 节与附录 B/C；r20、r21 历史检查项完整保留。
+- 版本：v2-r23，基于自动曲谱延音、底部间距、辅助持久化与曲谱延音方案 B 规格；r20、r21、r22 历史检查项完整保留。
 - 清单日期：2026-12-31。
 - 检查角色：钢琴检查。
 - r21 结果报告：`docs/piano-simulator/verification/case-result.md`（历史记录）。
 - r22 结果报告：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/case-result.md`。
-- r22 证据根目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。所有日志、JSON、截图和音频分析一律写该仓库外目录。
-- 当前状态：r21 64 项已通过；r22 最终合并批次补验后 47 项全部通过。补验 HEAD 为 `6dd7640a604454601f51c37ab89c24a3ea696d0d`，完整单测 28 个文件、137 条用例通过。
+- r22 证据根目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。
+- r23 结果报告：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/next-sustain-gap/case-result.md`。
+- r23 证据根目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/next-sustain-gap/`。所有日志、JSON、截图和音频分析一律写该仓库外目录。
+- 当前状态：r21 64 项、r22 47 项已通过；r23 定向补验后 42 项全部通过。R23-B-15 使用无虚拟键码 rawKeyDown 复测，velocities=[60,80,115]，无重复 NoteOn。
 
 ## 1. Runner 与选择理由
 
@@ -576,3 +578,92 @@
 - 补验内容：`R22-B-07`、`R22-U-11`、`R22-U-12`、`R22-S-11`。
 - 完整单测：28 个文件、137 条用例通过，覆盖原 128 条与新增 9 条。
 - 新增 ID 范围：`R22-U-01`–`R22-U-13`、`R22-B-01`–`R22-B-22`、`R22-S-01`–`R22-S-12`。
+
+## 8. R23 自动曲谱延音、底部间距与辅助持久化验收清单（待执行）
+
+### 8.1 范围与执行约束
+
+- 本批唯一编号前缀：`R23-U-*`、`R23-B-*`、`R23-S-*`。
+- 证据根目录记为 `EV = /Users/bytedance/.minimax/workspace/piano-verification-evidence/next-sustain-gap/`。
+- 浏览器脚本每个运行时间小于 90 秒；Bash 显式 `timeout_ms: 120000`；`waitFor` 默认不超过 15 秒，reload 采样不超过 30 秒；CDP `send` 单次超时 15 秒。
+- 每次使用动态空闲端口、全新临时 profile，结束在 `finally` 中关闭 WebSocket、Chromium、preview 并删除 profile，最后显式 `process.exit(code)`。
+- 不使用 autoplay 绕过参数，不占用或终止 `5199`。
+- 只读使用 `/Users/bytedance/Downloads/Croatian-Rhapsody.mid.mid`，不修改用户文件。
+- 本阶段先登记检查项，不修改 src/tests/design/PRD/PLAN/.npmrc/package-lock，不执行 Git。
+
+### 8.2 R23 单元检查项
+
+| ID | 对应规格 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R23-U-01 | 需求点 1、补充说明 1 | Auto 曲谱踏板单测可用 | `npm test -- tests/unit/assist-runtime.test.ts tests/unit/sustain.test.ts` | Auto 在 SustainMode.Off 时仍按 scorePedalSegments 踩松 | 0 / `EV/unit/R23-U-01.log` | 通过 |
+| R23-U-02 | 需求点 1 第 5 条 | 生命周期单测可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 暂停、停止、倒计时、切模式、回放立即松开，手按空格除外 | 0 / `EV/unit/R23-U-02.log` | 通过 |
+| R23-U-03 | 需求点 1 第 4 条 | 叠加规则单测可用 | `npm test -- tests/unit/sustain.test.ts tests/unit/assist-runtime.test.ts` | 手动 OR、持续延音、曲谱延音组合正确 | 0 / `EV/unit/R23-U-03.log` | 通过 |
+| R23-U-04 | 需求点 1 第 4、6 条 | 回放与录制单测可用 | `npm test -- tests/unit/replay.test.ts tests/unit/recording.test.ts` | 回放不重算 Auto 踏板；录制保存实际踏板事件 | 0 / `EV/unit/R23-U-04.log` | 通过 |
+| R23-U-05 | 需求点 4、补充说明 1 | 方案 B 单测可用 | `npm test -- tests/unit/sustain.test.ts` | 密集音符段数远大于 1，存在 up<下一拍边界，段长均为正 | 0 / `EV/unit/R23-U-05.log` | 通过 |
+| R23-U-06 | 需求点 4、补充说明 1 | 变速样本可用 | `npm test -- tests/unit/sustain.test.ts` | 拍点按 tempoMap 积分，松开间隙为 0.15 秒且受短拍间隔约束 | 0 / `EV/unit/R23-U-06.log` | 通过 |
+| R23-U-07 | 需求点 4 | 时间窗判定单测可用 | `npm test -- tests/unit/sustain.test.ts` | `isScorePedalDownAt` 保持 [down,up) 语义，松开窗口为 false | 0 / `EV/unit/R23-U-07.log` | 通过 |
+| R23-U-08 | 需求点 2 | 底栏组件或布局单测可用 | `npm test -- tests/unit/status-items.test.ts` | 恰好两项，flex-start，固定 32px 间距计入宽度计算 | 0 / `EV/unit/R23-U-08.log` | 通过 |
+| R23-U-09 | 需求点 3 | 辅助偏好单测可用 | `npm test -- tests/unit/preferences.test.ts` | 5 项非默认值与 sustainMode 三档往返保存 | 0 / `EV/unit/R23-U-09.log` | 通过 |
+| R23-U-10 | 需求点 3 第 4 条 | 非法字段样本可用 | `npm test -- tests/unit/preferences.test.ts` | 逐字段回退，合法字段保留；非法 JSON 不抛错 | 0 / `EV/unit/R23-U-10.log` | 通过 |
+| R23-U-11 | 需求点 3 第 4 条 | 无 storage 环境样本可用 | `npm test -- tests/unit/preferences.test.ts` | 无 localStorage 安全返回默认，setItem 异常不阻塞 | 0 / `EV/unit/R23-U-11.log` | 通过 |
+| R23-U-12 | 需求点 3 第 5 条 | mapping 与 assist key 样本可用 | `npm test -- tests/unit/preferences.test.ts tests/unit/mapping.test.ts` | 恢复默认映射不清辅助设置，两个 key 互不影响 | 0 / `EV/unit/R23-U-12.log` | 通过 |
+| R23-U-13 | 通用边界 | 本批实现已集成 | `npm test` | 148 条单测全部通过，首版与 r21/r22 回归无失败 | 0 / `EV/unit/R23-U-13.log` | 通过 |
+
+### 8.3 R23 浏览器与视觉检查项
+
+| ID | 对应规格 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R23-B-01 | 补充说明 3 | 动态端口与全新 profile 已准备 | 运行 R23 CDP 小脚本并记录实际参数 | 无 autoplay 绕过；真实点击恢复音频；不碰 5199；finally 清理 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-02 | 需求点 1 | Auto 播放且 sustainMode=Off | 导入样本，Auto 播放，采样 effectiveSustain 与右灯 | Auto 自动踩松，右灯随 effectiveSustain 亮灭 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-03 | 需求点 1 第 5 条 | Auto 播放中可触发暂停/停止/倒计时/切模式/回放 | 分别触发五类状态并采样 | 自动踏板立即松开，手按空格时除外 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-04 | 需求点 1 第 4、6 条 | 可录制 Auto 演奏并读取事件 | 手按空格叠加 Auto，录制并读取 IndexedDB | 手动与自动 OR；踏板事件实际写入且无重复冲突 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-05 | 需求点 2 | 1440×900 主界面 | 量取两灯 rect 并截图 | 恰好两项、flex-start 靠左、间距精确 32px、无重叠裁切 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-06 | 需求点 2 | 1024×720 主界面 | 量取两灯 rect 并截图 | 恰好两项、间距精确 32px、文案/hint 完整 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-07 | 需求点 3 | 5 项可设为非默认 | 修改 5 项后真实 reload，再读面板 | 5 项全部保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-08 | 需求点 3 | 已保存非默认组合 | 改为混合组合后再 reload | 新组合继续保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-09 | 需求点 3 | 全新 profile 无 localStorage | 首次打开辅助面板 | 5 项默认全关，延音 Off | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-10 | 需求点 3 第 5 条 | 辅助设置已非默认 | 恢复默认映射后 reload | 辅助设置保留，mapping key 不受影响 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-11 | 需求点 4 | Croatian 样本可只读导入 | 辅助选曲谱延音，采样 effectiveSustain | 存在周期性 false 窗口，analysis 段数远大于 1，up>down | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-12 | 需求点 1、4 | Croatian 样本可只读导入 | Auto 内建踏板，采样 effectiveSustain | 存在周期性 false 窗口，不再 100% 常亮 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-13 | 需求点 4 | 同一 Croatian 样本 | 持续延音对照采样 | effectiveSustain 在采样段内 100% 为 true | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-14 | 需求点 1 第 6 条 | Auto 踏板录音已保存 | 导出 WAV/MP3 并解析事件与音频 | 导出包含实际踏板效果，文件可解码有声 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-15 | 回归 | 键盘与录音可用 | 手弹 60/80/115 与鼠标落点 | 力度规则不回退 | 补验通过 / `EV/browser/keyboard-no-vk/result.json`；无虚拟键码 rawKeyDown，velocities=[60,80,115] | 通过 |
+| R23-B-16 | 回归 | 内置小步舞曲可用 | 区间 1–4 进入第 2 轮 | 无第二次倒计时、非空闲、roundLine 正确 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-17 | 回归 | 小步舞曲与 4/4 样本可用 | 核对拍号、小节数与目标归属 | 3/4 与 4/4 边界正确 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-18 | 回归 | 内置卡农可用 | 导入并检查轨道 | 三轨选择与载入不自动播放正确 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R23-B-19 | 回归 | 已保存录音与曲谱会话可用 | 倒计时取消与回放互斥 | Escape/暂停取消正常；播放、暂停、区间时禁回放 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+
+### 8.4 R23 改动文件静态审查项
+
+| ID | 改动文件 | 对应规格 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R23-S-01 | `src/core/sustain/sustain.ts`、`src/core/constants.ts` | 需求点 4 | 文件已实现 | 只读审查方案 B、常量、拍点积分、段长保护 | 最低起音变化与 2 拍上限生效，无零/负段 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-02 | `src/ui/hooks/use-assist-runtime.ts` | 需求点 1、4 | 文件已实现 | 只读审查 Auto 条件、生命周期、回放守卫 | Auto 与 Score 共用时间线；暂停/倒计时/回放不踩 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-03 | `src/app/assist/assist-runtime.ts` | 需求点 1 | 文件已实现 | 只读审查 resolveEffectiveSustain | 手动 OR、持续与曲谱延音叠加正确 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-04 | `src/audio/recorder.ts`、`src/export/` | 需求点 1 第 6 条 | 文件已实现 | 只读审查踏板事件与导出链路 | 实际踏板事件进入录音、回放与 WAV/MP3 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-05 | `src/ui/components/AssistStatusBar.tsx`、`src/ui/model/layout.ts` | 需求点 2 | 文件已实现 | 只读审查 flex-start、32px 常量与宽度估算 | 两灯靠左，间距固定，宽度计算计入 gap | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-06 | `src/storage/preferences.ts` | 需求点 3 | 文件已实现 | 只读审查 key、校验、异常回退 | 5 字段独立持久化，非法字段逐项回退 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-07 | `src/ui/PianoApp.tsx` | 需求点 3 | 文件已实现 | 只读审查惰性初始化与 useEffect 保存 | 挂载读一次，变更立即保存，mapping 不清 assist | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-08 | `src/ui/panels/AssistPanel.tsx` | 需求点 3 第 6 条 | 文件已实现 | 只读检查 subtitle 与说明 | 文案说明首次默认关闭、修改后记住 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-09 | `tests/unit/sustain.test.ts`、`tests/unit/preferences.test.ts`、`tests/unit/assist-runtime.test.ts` | 需求点 1–4 | 测试已实现 | 只读审查高价值覆盖；`npm test` | 新算法、持久化与 Auto 踏板覆盖完整 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R23-S-10 | `.npmrc`、`package-lock.json`、设计/PRD/PLAN 边界 | 硬边界 | 文件已存在 | 只读检查官方源、lock resolved 与文档口径 | 不改回 bnpm；文档与实现一致；证据只在仓库外 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+
+### 8.5 执行顺序与统计
+
+1. 静态审查与改动文件边界核对。
+2. 运行 `npm run typecheck`、`npm test`、`npm run build`、`git diff --check`，日志写 `EV/`。
+3. 用小脚本验证 Auto 踏板、生命周期、底部间距、持久化与 Croatian 采样。
+4. 录制自动踏板并导出 WAV/MP3，核对事件与音频。
+5. 回归手弹力度、区间循环、拍号小节、卡农三轨、倒计时与回放互斥。
+6. 更新本清单与 `EV/case-result.md`，未执行项保持未覆盖。
+7. 清理全部测试端口与 profile 后再给结论。
+
+- R23 单元检查项：13。
+- R23 浏览器与视觉检查项：19。
+- R23 改动文件静态审查项：10。
+- R23 新增合计：42。
+- 当前清单累计：455。
+- 最终实测：42 项通过、0 项失败、0 项未覆盖。
+- 原未覆盖项 `R23-B-15` 已用无虚拟键码 `rawKeyDown` 补验通过，实际 `velocities=[60,80,115]`。
+- 根因：虚拟键码导致 Chromium/macOS 产生额外原生事件，不是产品缺陷；旧失败说明保留在外部结果文档。
+- 新增 ID 范围：`R23-U-01`–`R23-U-13`、`R23-B-01`–`R23-B-19`、`R23-S-01`–`R23-S-10`。

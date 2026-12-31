@@ -284,3 +284,9 @@ design.md：同样的词只出现在第 21 节（第 602–606、635、637 行�
 
 # 仓库内没有 docs/piano-simulator/verification/；没有新增 manifest 或第二个设计文件
 # 本轮没有执行任何 Git 写操作
+
+# ---- r23 底栏与延音设计同步 ----
+openpencil info ui.fig --json：exit 0，113879 个节点。
+openpencil lint ui.fig --preset recommended --json：exit 0，error 0、warning 0、info 29532。
+openpencil eval ui.fig --stdin --json：exit 0，A-01 两尺寸底栏间距均为 32px；1440 为 162−22−108，1024 为 3402−22−3348。
+说明：字体网络回退导致文字宽度为 0，但 x 坐标差值有效；真实浏览器外框间距已量得 32px。

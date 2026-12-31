@@ -7,7 +7,8 @@
 - 本批新增自动演奏、区间练习、第二排布局调整，以及曲谱载入待播放和 3 秒倒计时。
 - 本批 UI 设计已原地更新到 r21，并完成受影响画板核对。
 - r21 已获用户确认并完成验收，最终 64 项全部通过。
-- 当前阶段：力度体系与画面精简批次已实现并完成验收，最终 47 项全部通过。证据在仓库外 `final-merged/`。
+- r22 已实现并完成验收，最终 47 项全部通过。
+- 当前阶段：自动延音、底栏间距、辅助持久化与方案 B 已实现并完成验收，最终 42 项全部通过。证据在仓库外 `next-sustain-gap/`。
 - 首版已确认的需求继续有效；与本批新增规则冲突时，以第 8 节为准。
 - 本批只允许本地提交，不主动推送远端。
 
@@ -557,7 +558,7 @@
 - 按拍网格切分，每拍取该拍新起音的最低音高；无起音记 null。变速按 tempoMap 逐拍换算真实秒边界。
 - 前拍或当拍无起音、当拍最低起音变化，或同一段已保持满 2 拍时换踏板。相同最低起音的连续拍合并。
 - 前段 up 等于下段拍点减去实际提前量，新段 down 为下段拍点。实际提前量取 min(0.15 秒、拍间隔秒数×0.5)，保证 up > down 并跳过空段。
-- 常量集中定义：PEDAL_LIFT_GAP_SEC = 0.15、PEDAL_MAX_HOLD_BEATS = 2、PEDAL_LIFT_GAP_RATIO = 0.5、PEDAL_BEAT_EPSILON = 1e-4。
+- 常量集中定义：PEDAL_LIFT_GAP_SEC = 0.15、PEDAL_MAX_HOLD_BEATS = 2、PEDAL_LIFT_GAP_BEAT_RATIO = 0.5、PEDAL_BEAT_EPSILON = 1e-4。
 - isScorePedalDownAt 保持 [down, up) 语义。末段按原 tailSeconds 规则处理，松开后保留 1.5 秒自然尾音衰减。
 - Auto 内建与辅助选择曲谱延音共用同一 computeScorePedalTimeline，不另造算法，不读取或硬编码曲名和 CC64。
 

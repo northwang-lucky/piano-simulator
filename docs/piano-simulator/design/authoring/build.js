@@ -981,24 +981,26 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部状态栏最终口径：只保留手动踏板和延音保持两项，一左一右拉开。
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，两项靠左紧挨排布。
+// 第 1 项结束（提示文字右端）到第 2 项灯左端固定留 LED_ITEM_GAP，右侧空间自然留白。
 // 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
   const LED_OFFSET = 22;
   const HINT_GAP = 14;
-  // 先量出这一项的自然宽度，再决定贴左还是贴右。
-  const draw = function (item, right) {
+  const LED_ITEM_GAP = 32;
+  // 画一项并返回它的右端，第 2 项从第 1 项右端加固定间距开始。
+  const draw = function (item, x) {
     const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk, name: "StatusLabel/" + item.key });
     const hintNode = item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk, name: "StatusHint/" + item.key }) : null;
-    const width = LED_OFFSET + labelNode.width + (hintNode ? HINT_GAP + hintNode.width : 0);
-    const x = right ? o.x + o.span - width : o.x;
     led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: item.on });
     labelNode.x = x + LED_OFFSET;
     if (hintNode) hintNode.x = Math.round(labelNode.x + labelNode.width + HINT_GAP);
+    const right = hintNode ? hintNode.x + hintNode.width : labelNode.x + labelNode.width;
+    return Math.round(right);
   };
-  draw(o.items[0], false);
-  draw(o.items[1], true);
+  const firstRight = draw(o.items[0], o.x);
+  draw(o.items[1], firstRight + LED_ITEM_GAP);
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。
@@ -1877,8 +1879,9 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
   // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
+  // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: statusBarItems(S) });
+  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, items: statusBarItems(S) });
   return holder;
 }
 // 默认键位画板：双手独立音区方案，标明 24 个音符键、左右手独立音区、黑键位置和 5 个保留控制键。
