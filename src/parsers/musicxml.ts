@@ -1,6 +1,6 @@
 import { DEFAULT_TEMPO_BPM } from "../core/index.ts";
 import type { TempoPoint } from "../core/index.ts";
-import { emptyScore, ParseErrorKind, ScoreFormat, ScoreParseError, type ParseResult, type ScoreNote, type ScoreTrack } from "./model.ts";
+import { emptyScore, normalizeTimeSignatureMap, ParseErrorKind, ScoreFormat, ScoreParseError, type ParseResult, type ScoreNote, type ScoreTrack, type TimeSignaturePoint } from "./model.ts";
 
 // MusicXML（score-partwise）轻量解析：只取演奏所需的音高、时值、声部、速度与延音线。
 
@@ -118,6 +118,7 @@ export function parseMusicXml(params: ParseMusicXmlParams): ParseResult {
 
   const notes: ScoreNote[] = [];
   const tempoMap: TempoPoint[] = [{ time: 0, bpm: DEFAULT_TEMPO_BPM }];
+  const rawTimeSignatures: TimeSignaturePoint[] = [];
   const openTies = new Map<string, number>();
   const warnings: string[] = [];
   let skippedOrnamentCount = 0;
@@ -140,6 +141,14 @@ export function parseMusicXml(params: ParseMusicXmlParams): ParseResult {
             const nextDivisions = numberAt(child, "divisions");
             if (nextDivisions !== null && nextDivisions > 0) {
               divisions = nextDivisions;
+            }
+            const timeNode = child.querySelector("time");
+            if (timeNode !== null) {
+              const numerator = numberAt(timeNode, "beats");
+              const denominator = numberAt(timeNode, "beat-type");
+              if (numerator !== null && denominator !== null) {
+                rawTimeSignatures.push({ time: cursorSeconds, numerator, denominator });
+              }
             }
             break;
           }
@@ -247,6 +256,7 @@ export function parseMusicXml(params: ParseMusicXmlParams): ParseResult {
     tracks,
     notes,
     tempoMap,
+    timeSignatureMap: normalizeTimeSignatureMap(rawTimeSignatures),
     warnings,
   }];
 }

@@ -10,6 +10,8 @@ import {
   ScoreFormat,
   type XmlParserLike,
 } from "../../src/parsers/index.ts";
+import { barAtTime } from "../../src/ui/model/score-view.ts";
+import { BUILTIN_SCORES } from "../../src/ui/model/builtin-scores.ts";
 
 const xmlParser = new (new JSDOM().window.DOMParser)() as unknown as XmlParserLike;
 const fixture = (name: string): Buffer => readFileSync(`tests/fixtures/${name}`);
@@ -75,6 +77,45 @@ describe("MusicXML 解析", () => {
     const chord = score.notes.filter((n) => n.start === 0.5);
     expect(chord.map((n) => n.pitch).sort((a, b) => a - b)).toEqual([67, 72]);
     expect(score.warnings.some((w) => w.includes("装饰音"))).toBe(true);
+  });
+
+  it("拍号解析与 barAtTime：MIDI 3/4、6/8 分母换算、缺省 4/4 与 MusicXML 拍号", () => {
+    // 内置《小步舞曲》声明 3/4 拍号，96 BPM 下每拍 0.625 秒，12 小节共 36 拍
+    const minuetDef = BUILTIN_SCORES.find((item) => item.id === "minuet");
+    expect(minuetDef).toBeDefined();
+    const [minuetErr, minuet] = parseMidi(minuetDef?.buildData() as ArrayBuffer);
+    expect(minuetErr).toBeNull();
+    expect(minuet.timeSignatureMap).toEqual([{ time: 0, numerator: 3, denominator: 4 }]);
+    const beatSec = 60 / 96;
+    expect(barAtTime(minuet.tempoMap, minuet.timeSignatureMap, 0)).toBe(1);
+    expect(barAtTime(minuet.tempoMap, minuet.timeSignatureMap, 3 * beatSec - 0.001)).toBe(1);
+    expect(barAtTime(minuet.tempoMap, minuet.timeSignatureMap, 3 * beatSec)).toBe(2);
+    expect(barAtTime(minuet.tempoMap, minuet.timeSignatureMap, 33 * beatSec)).toBe(12);
+    expect(barAtTime(minuet.tempoMap, minuet.timeSignatureMap, 35 * beatSec)).toBe(12);
+
+    // 无拍号事件的旧 MIDI 回退 4/4：120 BPM 下第 2 小节从第 5 拍（2 秒）开始
+    const [plainErr, plain] = parseMidi(fixture("single-track.mid"));
+    expect(plainErr).toBeNull();
+    expect(plain.timeSignatureMap).toEqual([]);
+    expect(barAtTime(plain.tempoMap, plain.timeSignatureMap, 1.9)).toBe(1);
+    expect(barAtTime(plain.tempoMap, plain.timeSignatureMap, 2.0)).toBe(2);
+
+    // 6/8 拍：分母为 8，每小节 6 个八分音符即 3 个四分音符（120 BPM 下 1.5 秒一小节）
+    const sixEightXml = '<score-partwise><part id="P1"><measure number="1"><attributes><divisions>2</divisions><time><beats>6</beats><beat-type>8</beat-type></time></attributes><direction><sound tempo="120"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>12</duration></note></measure></part></score-partwise>';
+    const [sixEightErr, sixEight] = parseMusicXml({ xmlText: sixEightXml, parser: xmlParser });
+    expect(sixEightErr).toBeNull();
+    expect(sixEight.timeSignatureMap).toEqual([{ time: 0, numerator: 6, denominator: 8 }]);
+    expect(barAtTime(sixEight.tempoMap, sixEight.timeSignatureMap, 1.49)).toBe(1);
+    expect(barAtTime(sixEight.tempoMap, sixEight.timeSignatureMap, 1.5)).toBe(2);
+
+    // 内置《卡农》MusicXML 自带 4/4 拍号，多声部重复声明只保留一条
+    const canonDef = BUILTIN_SCORES.find((item) => item.id === "canon");
+    const [canonErr, canon] = parseMusicXml({
+      xmlText: String(canonDef?.buildData()),
+      parser: xmlParser,
+    });
+    expect(canonErr).toBeNull();
+    expect(canon.timeSignatureMap).toEqual([{ time: 0, numerator: 4, denominator: 4 }]);
   });
 
   it("空文件、缺 divisions 与 .mxl 给出明确错误分类", () => {

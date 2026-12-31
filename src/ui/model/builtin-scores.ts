@@ -59,11 +59,24 @@ interface BuiltInMidiNote {
   readonly velocity?: number;
 }
 
+interface MeterSpec {
+  readonly numerator: number;
+  readonly denominator: number;
+}
+
+const DEFAULT_METER: MeterSpec = { numerator: 4, denominator: 4 };
+const THREE_FOUR_METER: MeterSpec = { numerator: 3, denominator: 4 };
+// 标准 MIDI 拍号 Meta 尾部两字节：24 个时钟信号为一拍，每四分音符含 8 个 32 分音符。
+const MIDI_METRONOME_CLOCKS = 24;
+const MIDI_32NDS_PER_QUARTER = 8;
+
 function buildMidiFile(
   bpm: number,
   tracks: readonly { readonly channel: number; readonly name: string; readonly notes: readonly BuiltInMidiNote[] }[],
+  meter: MeterSpec = DEFAULT_METER,
 ): ArrayBuffer {
   const usPerQuarter = Math.round(60000000 / bpm);
+  const denominatorPower = Math.round(Math.log2(meter.denominator));
   const chunks = tracks.map((track, index) => {
     const events: RawMidiEvent[] = [
       { tick: 0, order: 0, bytes: buildTrackNameBytes(track.name) },
@@ -73,6 +86,11 @@ function buildMidiFile(
         tick: 0,
         order: 1,
         bytes: [0xff, 0x51, 0x03, (usPerQuarter >>> 16) & 0xff, (usPerQuarter >>> 8) & 0xff, usPerQuarter & 0xff],
+      });
+      events.push({
+        tick: 0,
+        order: 1,
+        bytes: [0xff, 0x58, 0x04, meter.numerator, denominatorPower, MIDI_METRONOME_CLOCKS, MIDI_32NDS_PER_QUARTER],
       });
     }
     for (const note of track.notes) {
@@ -145,7 +163,7 @@ function buildMinuetMidi(): ArrayBuffer {
   return buildMidiFile(96, [
     { channel: 0, name: "右手旋律", notes: expandBarNotes(melodyBars, 3) },
     { channel: 1, name: "左手伴奏", notes: expandBarNotes(bassOomPahPah(bassRoots, 3), 3) },
-  ]);
+  ], THREE_FOUR_METER);
 }
 
 function buildOdeMidi(): ArrayBuffer {

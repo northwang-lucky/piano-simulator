@@ -54,7 +54,7 @@ export function buildScoreSummary(input: BuildScoreSummaryParams): ScoreSummaryV
 
   const totalDuration = groups.length === 0 ? 0 : (groups[groups.length - 1]?.end ?? 0);
   const bpm = bpmAtTime(loadedScore.score.tempoMap, session.position);
-  const bar = barAtTime(loadedScore.score.tempoMap, session.position);
+  const bar = barAtTime(loadedScore.score.tempoMap, loadedScore.score.timeSignatureMap, session.position);
   const infoLine = `${loadedScore.displayName || "未命名曲谱"} · 第 ${bar} 小节 · ${bpm || DEFAULT_TEMPO_BPM} BPM`;
   const modeLine = session.mode === FollowMode.Wait ? "等待模式" : "自由跟弹";
   const targetLine = targetPitchLabels.length > 0 ? `目标 ${targetPitchLabels.join(" ")}` : null;

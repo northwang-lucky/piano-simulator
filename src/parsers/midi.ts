@@ -1,6 +1,6 @@
 import { Midi } from "@tonejs/midi";
 import { DEFAULT_TEMPO_BPM } from "../core/index.ts";
-import { emptyScore, ParseErrorKind, ScoreFormat, ScoreParseError, type ParseResult, type ScoreNote, type ScoreTrack } from "./model.ts";
+import { DEFAULT_TIME_SIGNATURE, emptyScore, normalizeTimeSignatureMap, ParseErrorKind, ScoreFormat, ScoreParseError, type ParseResult, type ScoreNote, type ScoreTrack } from "./model.ts";
 
 // MIDI 解析：用 @tonejs/midi 换算秒值，再转成统一曲谱模型。
 
@@ -97,6 +97,10 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, name = "未命名曲�
   if (tempoMap.length === 0) {
     tempoMap.push({ time: 0, bpm: DEFAULT_TEMPO_BPM });
   }
+  const timeSignatureMap = normalizeTimeSignatureMap(midi.header.timeSignatures.map((event) => {
+    const [numerator = DEFAULT_TIME_SIGNATURE.numerator, denominator = DEFAULT_TIME_SIGNATURE.denominator] = event.timeSignature;
+    return { time: midi.header.ticksToSeconds(event.ticks), numerator, denominator };
+  }));
   warnings.push("已忽略 MIDI 内的 CC64 踏板事件，踏板由模拟器延音模式决定");
 
   return [null, {
@@ -105,6 +109,7 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, name = "未命名曲�
     tracks,
     notes,
     tempoMap,
+    timeSignatureMap,
     warnings,
   }];
 }
