@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Hand, manualOctaveStep, resolveCodeToHandPitch } from "../../core/index.ts";
 import type { SavedMapping, RuntimeAlignment } from "../../core/index.ts";
+import { resolveManualVelocity } from "../../app/index.ts";
+import type { ScoreTargetGroup, TimedScoreNote } from "../../app/index.ts";
 import { KeyboardInputController, PointerInputController } from "../../input/index.ts";
+import type { KeyboardNoteOnEvent, PointerNoteOnEvent } from "../../input/index.ts";
 import type { PianoAudioController } from "./use-piano-audio.ts";
 
-const DEFAULT_VELOCITY = 88;
 const FIRST_LIVE_NOTE_ID = 100000;
 
 interface InternalVoice {
@@ -22,6 +24,18 @@ export interface LiveVoiceEvent {
   readonly velocity: number;
 }
 
+/** 自动按键力度所需的曲谱上下文：当前目标组、全部有效音音符与实时曲谱位置。 */
+export interface ManualVelocitySourceContext {
+  readonly currentGroup: ScoreTargetGroup | null;
+  readonly timedNotes: readonly TimedScoreNote[];
+  readonly position: number;
+}
+
+interface StartPitchParams {
+  readonly pitch: number;
+  readonly velocity: number;
+}
+
 export interface LivePerformanceParams {
   readonly mapping: SavedMapping;
   readonly onMappingChange: (next: SavedMapping) => void;
@@ -34,6 +48,8 @@ export interface LivePerformanceParams {
   readonly resolvePressPitch?: (code: string, defaultPitch: number, hand: Hand) => number;
   readonly onNoteStruck?: (pitch: number) => void;
   readonly onKeyReleased?: (pitch: number) => void;
+  readonly autoKeyVelocity: boolean;
+  readonly getManualVelocityContext: () => ManualVelocitySourceContext;
 }
 
 export interface LivePerformanceController {
@@ -82,7 +98,7 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
         return;
       }
       voice.sounding = true;
-      engine.noteOn({ pitch: voice.pitch, velocity: DEFAULT_VELOCITY, noteId: voice.noteId });
+      engine.noteOn({ pitch: voice.pitch, velocity: voice.velocity, noteId: voice.noteId });
     };
     for (const voice of codeVoicesRef.current.values()) {
       emitIfNeeded(voice);
@@ -104,24 +120,39 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
     paramsRef.current.onKeyReleased?.(voice.pitch);
   };
 
-  const startPitch = (pitch: number): InternalVoice => {
+  // 手弹力度：开关关闭直接用输入 fallback（键盘修饰力度或鼠标落点力度）；开启走 app 三级取音纯函数。
+  const resolvePressVelocity = (pitch: number, fallbackVelocity: number): number => {
+    const p = paramsRef.current;
+    const ctx = p.getManualVelocityContext();
+    return resolveManualVelocity({
+      enabled: p.autoKeyVelocity,
+      pitch,
+      fallbackVelocity,
+      currentGroup: ctx.currentGroup,
+      timedNotes: ctx.timedNotes,
+      position: ctx.position,
+    });
+  };
+
+  // 按下瞬间锁定实际力度到 InternalVoice，采样补发、发声与事件录制统一读取该锁定值，松 Shift 不改已发力度。
+  const startPitch = ({ pitch, velocity }: StartPitchParams): InternalVoice => {
     const p = paramsRef.current;
     const engine = p.audio.engineRef.current;
     const voice: InternalVoice = {
       pitch,
       noteId: nextNoteIdRef.current++,
-      velocity: DEFAULT_VELOCITY,
+      velocity,
       sounding: engine !== null,
     };
     if (engine !== null) {
-      engine.noteOn({ pitch, velocity: DEFAULT_VELOCITY, noteId: voice.noteId });
+      engine.noteOn({ pitch, velocity: voice.velocity, noteId: voice.noteId });
     }
-    p.onLiveVoice?.({ action: "on", voiceId: voice.noteId, pitch, velocity: DEFAULT_VELOCITY });
+    p.onLiveVoice?.({ action: "on", voiceId: voice.noteId, pitch, velocity: voice.velocity });
     p.onNoteStruck?.(pitch);
     return voice;
   };
 
-  const handleCodeDown = (code: string): void => {
+  const handleCodeDown = ({ code, modifierVelocity }: KeyboardNoteOnEvent): void => {
     const p = paramsRef.current;
     if (p.isPlayBlocked() || codeVoicesRef.current.has(code)) {
       return;
@@ -133,12 +164,13 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
     const pitch = p.resolvePressPitch !== undefined
       ? p.resolvePressPitch(code, resolved.pitch, resolved.hand)
       : resolved.pitch;
-    // 已被系统接管的本组目标音不重复手动发声，避免同一目标触发两次。
+    // 已被系统接管的本组目标音不重复手动发声，避免同一目标触发两次（Auto 模式不抑制）。
     if (p.shouldSuppressPitch?.(pitch)) {
       return;
     }
     void p.audio.ensureRunning();
-    const voice = startPitch(pitch);
+    const velocity = resolvePressVelocity(pitch, modifierVelocity);
+    const voice = startPitch({ pitch, velocity });
     codeVoicesRef.current.set(code, voice);
     setKeyboardPitches((prev) => new Map(prev).set(code, pitch));
   };
@@ -212,6 +244,7 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
       onNoteOff: handleCodeUp,
       onControl: handleControl,
       onBlur: handleWindowBlur,
+      getMapping: () => paramsRef.current.mapping,
       isEditableTarget: (target) => {
         if (paramsRef.current.shouldSuppressKeyboard()) {
           return true;
@@ -241,13 +274,14 @@ export function useLivePerformance(params: LivePerformanceParams): LivePerforman
     }
     const pointer = new PointerInputController({
       container,
-      onNoteOn: (pitch) => {
+      onNoteOn: ({ pitch, velocity: pointerVelocity }: PointerNoteOnEvent) => {
         const p = paramsRef.current;
         if (p.isPlayBlocked() || p.shouldSuppressPitch?.(pitch)) {
           return;
         }
         void p.audio.ensureRunning();
-        const voice = startPitch(pitch);
+        const velocity = resolvePressVelocity(pitch, pointerVelocity);
+        const voice = startPitch({ pitch, velocity });
         const list = pointerVoicesRef.current.get(pitch) ?? [];
         list.push(voice);
         pointerVoicesRef.current.set(pitch, list);

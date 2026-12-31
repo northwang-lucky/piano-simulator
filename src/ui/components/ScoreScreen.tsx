@@ -41,8 +41,6 @@ export interface ScoreScreenProps {
   readonly playback?: ReplayScreenView | null;
   /** 启动倒计时数字（3、2、1）；为 null、undefined 或小于等于 0 时不显示叠层。 */
   readonly countdownDigit?: number | null;
-  /** 倒计时圆盘下方提示文案，默认「即将开始」。 */
-  readonly countdownHint?: string | null;
   /** 区间练习轮数提示（如「区间练习 · 第 2 轮」），显示在右上角模式行下方。 */
   readonly roundLine?: string | null;
 }
@@ -150,16 +148,14 @@ function drawFallingFrame(
   ctx.restore();
 }
 
-const COUNTDOWN_DEFAULT_NOTE = "即将开始";
 const COUNTDOWN_GLOW_SIZE = 220;
 const COUNTDOWN_PLATE_SIZE = 148;
 const COUNTDOWN_RING_SIZE = 164;
-const COUNTDOWN_NOTE_OFFSET_Y = 82;
 
 export function ScoreScreen(props: ScoreScreenProps) {
   const {
     layout, infoLine, targetLine, modeLine, hintCard, frameRef, splitLabel, onOpenSplit,
-    splitDisabled, statusNote, playback, countdownDigit, countdownHint, roundLine,
+    splitDisabled, statusNote, playback, countdownDigit, roundLine,
   } = props;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tableRef = useRef<KeyTable>(buildKeyTable(layout.whiteW, layout.blackW));
@@ -188,9 +184,6 @@ export function ScoreScreen(props: ScoreScreenProps) {
   const showCountdown = playback == null && countdownDigit !== null && countdownDigit !== undefined && countdownDigit > 0;
   const midX = Math.round(layout.keysW / 2);
   const midY = Math.round(layout.screenH / 2);
-  const countdownNoteText = countdownHint !== undefined && countdownHint !== null && countdownHint !== ""
-    ? countdownHint
-    : COUNTDOWN_DEFAULT_NOTE;
 
   return (
     <div
@@ -306,12 +299,6 @@ export function ScoreScreen(props: ScoreScreenProps) {
               style={{ left: midX - COUNTDOWN_PLATE_SIZE / 2, top: midY - 60 }}
             >
               {countdownDigit}
-            </div>
-            <div
-              className="countdown-note silk-text"
-              style={{ left: midX - 120, top: midY + COUNTDOWN_NOTE_OFFSET_Y }}
-            >
-              {countdownNoteText}
             </div>
           </div>
         )}

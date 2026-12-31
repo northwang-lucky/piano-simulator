@@ -4,7 +4,7 @@ import {
   Hand, SustainMode, getEffectiveWindow, midiToNoteName,
 } from "../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../core/index.ts";
-import { AppPhase, FollowMode, ScoreTransportStatus, isWaitDrivenMode } from "../app/index.ts";
+import { AppPhase, FollowMode, ScoreTransportStatus, getCurrentTargetGroup, isWaitDrivenMode } from "../app/index.ts";
 import { loadMappingPreferences, saveMappingPreferences } from "../storage/index.ts";
 import type { AssistConfig, ScoreInputOptions } from "../app/index.ts";
 import { useWindowSize } from "./hooks/use-window-size.ts";
@@ -43,7 +43,7 @@ import { MiniButton } from "./components/PanelControls.tsx";
 
 const BLUR_NOTICE_MS = 3200;
 
-/** 钢琴模拟器前端主入口：组装 core/app/audio/storage/export 接口与 r20 界面。 */
+/** 钢琴模拟器前端主入口：组装 core/app/audio/storage/export 接口与当前 r22 界面。 */
 export function PianoApp() {
   const windowSize = useWindowSize();
   const layout = computeWindowLayout(windowSize.width, windowSize.height);
@@ -55,6 +55,7 @@ export function PianoApp() {
     sustainMode: SustainMode.Off,
     autoBlack: false,
     autoReplace: false,
+    autoKeyVelocity: false,
   });
 
   const liveBridgeRef = useRef({
@@ -123,6 +124,15 @@ export function PianoApp() {
     onLiveVoice: (event) => voiceBridgeRef.current.onVoice(event),
     onNoteStruck: (pitch) => liveBridgeRef.current.onStruck(pitch),
     onKeyReleased: (pitch) => liveBridgeRef.current.onReleased(pitch),
+    autoKeyVelocity: assistSettings.autoKeyVelocity,
+    getManualVelocityContext: () => {
+      const nowSession = score.getSessionNow();
+      return {
+        currentGroup: getCurrentTargetGroup(nowSession, score.activeGroups),
+        timedNotes: score.timedNotes,
+        position: nowSession.position,
+      };
+    },
   });
 
   const recorder = useRecorderFlow({
@@ -140,6 +150,7 @@ export function PianoApp() {
     sustainMode: assistSettings.sustainMode,
     autoBlackKey: assistSettings.autoBlack,
     autoOutOfScope: assistSettings.autoReplace,
+    autoKeyVelocity: assistSettings.autoKeyVelocity,
   }), [assistSettings]);
 
   const assist = useAssistRuntime({
@@ -289,23 +300,15 @@ export function PianoApp() {
     externalCard: score.externalCard,
     hasWrongPitches: score.wrongPitches.size > 0,
     fallbackCard: score.summary.hintCard,
-    isWaitPlaying: score.session.status === ScoreTransportStatus.Playing
-      && isWaitDrivenMode(score.appState.followMode)
-      && score.loadedScore !== null,
-    groupNotes: currentGroupNotes,
-    requiredNoteIds: assist.requiredNoteIds,
-    heldTargetPitches: score.heldTargetPitches,
-    hasAutoNotes: assist.plan.autoNotes.length > 0,
-    isRangeMode: score.session.mode === FollowMode.Range,
-  }), [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches.size, score.summary.hintCard, score.session.status, score.appState.followMode, score.loadedScore, currentGroupNotes, assist.requiredNoteIds, score.heldTargetPitches, assist.plan.autoNotes.length, score.session.mode]);
+    suppressStageCard: score.session.status === ScoreTransportStatus.Playing
+      && (score.session.mode === FollowMode.Auto || isWaitDrivenMode(score.session.mode)),
+  }), [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches.size, score.summary.hintCard, score.session.status, score.session.mode]);
 
   const statusItems = useMemo(() => buildStatusItems({
     inReplay: replayActiveView !== null,
     replayPedalDown: replay.pedalDown,
     indicators: assist.indicators,
-    sustainMode: assistSettings.sustainMode,
-    scoreLoaded: score.loadedScore !== null,
-  }), [replayActiveView, replay.pedalDown, assist.indicators, assistSettings.sustainMode, score.loadedScore]);
+  }), [replayActiveView, replay.pedalDown, assist.indicators]);
 
   if (!audio.audioSupported) {
     return <AudioBlockedScreen onRedetect={audio.redetectAudio} />;
@@ -381,7 +384,6 @@ export function PianoApp() {
               : null}
         playback={replay.screenView}
         countdownDigit={score.countdownDigit}
-        countdownHint={score.countdownHint}
         roundLine={score.summary.roundLine}
       />
 

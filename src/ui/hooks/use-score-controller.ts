@@ -63,10 +63,8 @@ export interface ScoreController {
   readonly rangeGroups: readonly ScoreTargetGroup[];
   readonly rangeConfig: RangePracticeConfigState | null;
   readonly countdownDigit: number | null;
-  readonly countdownHint: string | null;
   readonly parseFailure: { readonly fileName: string; readonly error: ScoreParseError } | null;
   readonly wrongPitches: ReadonlyMap<number, number>;
-  readonly heldTargetPitches: ReadonlySet<number>;
   readonly timedNotes: ReturnType<typeof buildTimedScoreNotes>;
   readonly frameRef: MutableRefObject<ScreenCanvasFrame>;
   readonly summary: ScoreSummaryView;
@@ -146,7 +144,6 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
   const wrongPitchesRef = useRef(wrongPitches);
   wrongPitchesRef.current = wrongPitches;
   const [wrongCard, setWrongCard] = useState<{ title: string; lines: readonly string[] } | null>(null);
-  const [heldTargetPitches, setHeldTargetPitches] = useState<ReadonlySet<number>>(new Set());
   const heldTargetRef = useRef<Set<number>>(new Set());
   const wrongTimerRef = useRef<number | null>(null);
   const [externalCard, setExternalCard] = useState<ScreenHintCard | null>(null);
@@ -181,7 +178,6 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
 
   const clearTransient = useCallback((): void => {
     heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
     clearWrongFeedback();
   }, [clearWrongFeedback]);
 
@@ -258,7 +254,7 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
   });
 
   const {
-    countdownDigit, countdownHint, beginCountdown, cancelCountdown,
+    countdownDigit, beginCountdown, cancelCountdown,
   } = useScoreCountdown({
     phase: appState.phase,
     appStateRef,
@@ -389,7 +385,6 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     const next = new Set(heldTargetRef.current);
     next.delete(pitch);
     heldTargetRef.current = next;
-    setHeldTargetPitches(next);
   }, []);
 
   const commitInputAdvance = useCallback((cur: ScoreSessionState, result: ScoreInputResult): void => {
@@ -429,7 +424,6 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     const nextHeld = new Set(heldTargetRef.current);
     nextHeld.add(pitch);
     heldTargetRef.current = nextHeld;
-    setHeldTargetPitches(nextHeld);
 
     const result = applyScoreInput(cur, getActiveGroupsNow(), [...nextHeld], options);
     if (result.wrongPitch) {
@@ -499,9 +493,9 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
   }, [bumpSessionRun, dispatchApp, getActiveGroupsNow]);
 
   const summary = useMemo<ScoreSummaryView>(() => buildScoreSummary({
-    loadedScore, groups, activeGroups, session, wrongCard, externalCard, heldTargetPitches, rangeConfig,
+    loadedScore, groups, activeGroups, session, wrongCard, externalCard, rangeConfig,
     countdownActive: appState.phase === AppPhase.ScoreCountdown,
-  }), [loadedScore, groups, activeGroups, session, wrongCard, externalCard, heldTargetPitches, rangeConfig, appState.phase]);
+  }), [loadedScore, groups, activeGroups, session, wrongCard, externalCard, rangeConfig, appState.phase]);
   hintCardForFrameRef.current = summary.hintCard;
 
   const frameRef = useRef<ScreenCanvasFrame>({
@@ -567,8 +561,8 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     importSplitMidi: modals.importSplitMidi,
     effectiveSplitMidi: loadedScore?.splitMidi ?? modals.importSplitMidi,
     splitOrigin: modals.splitOrigin,
-    session, groups, activeGroups, rangeGroups, rangeConfig, countdownDigit, countdownHint,
-    parseFailure: modals.parseFailure, wrongPitches, heldTargetPitches, timedNotes, frameRef, summary,
+    session, groups, activeGroups, rangeGroups, rangeConfig, countdownDigit,
+    parseFailure: modals.parseFailure, wrongPitches, timedNotes, frameRef, summary,
     externalCard, setExternalCard,
     openModal: modals.openModal, closeModal: modals.closeModal, importSource: modals.importSource,
     toggleTrack: modals.toggleTrack, assignTrack: modals.assignTrack, confirmTrackSelect: modals.confirmTrackSelect,

@@ -23,7 +23,7 @@ function totalNaturalWidth(items: readonly AssistStatusItem[], withHint: boolean
   }, 0);
 }
 
-/** 底部辅助状态区：一行六组独立指示灯，space-between 排布保证首尾不越界；窄窗口先省略提示文字再微调字号。 */
+/** 底部状态区：60px 木横梁内按传入状态项 space-between 两端排布（当前为手动踏板与延音保持两项）。 */
 export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, items }: AssistStatusBarProps) {
   const span = width - 56;
   const count = items.length;

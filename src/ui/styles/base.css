@@ -270,16 +270,6 @@ button {
   line-height: 1;
   color: var(--ink-on-brass);
 }
-.countdown-note {
-  position: absolute;
-  width: 240px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  white-space: nowrap;
-  color: var(--ink-silk);
-}
 
 /* 铭牌 */
 .nameplate {

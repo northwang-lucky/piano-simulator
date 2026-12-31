@@ -280,6 +280,13 @@ export function MappingPanel({ mapping, onChange, onClose, disabled = false, onC
               <div className="control-key-hint custom-summary-hint" title={customSummary}>{customSummary}</div>
             </div>
           </div>
+          <div
+            className="silk-text"
+            style={{ position: "absolute", left: 2, top: 140, width: "100%", fontSize: 12, lineHeight: "16px", whiteSpace: "nowrap" }}
+            data-mapping-shift-note="true"
+          >
+            力度提示：未绑定时左 Shift 轻弹（60）、普通键 80、右 Shift 重弹（115）；已绑定音符的 Shift 仍弹原音符。
+          </div>
         </div>
       </fieldset>
     </ModalFrame>

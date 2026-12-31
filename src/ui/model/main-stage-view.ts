@@ -1,4 +1,4 @@
-import { Hand, MIDI_MAX, MIDI_MIN, SustainMode, midiToNoteName, resolvePitchToCode } from "../../core/index.ts";
+import { Hand, MIDI_MAX, MIDI_MIN, midiToNoteName, resolvePitchToCode } from "../../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../../core/index.ts";
 import { AppPhase, FollowMode, ScoreTransportStatus, isWaitDrivenMode } from "../../app/index.ts";
 import type { AppState } from "../../app/index.ts";
@@ -138,12 +138,8 @@ export interface BuildHintCardParams {
   readonly externalCard: ScreenHintCard | null;
   readonly hasWrongPitches: boolean;
   readonly fallbackCard: ScreenHintCard | null;
-  readonly isWaitPlaying: boolean;
-  readonly groupNotes: readonly { readonly id: number; readonly pitch: number }[];
-  readonly requiredNoteIds: ReadonlySet<number>;
-  readonly heldTargetPitches: ReadonlySet<number>;
-  readonly hasAutoNotes: boolean;
-  readonly isRangeMode?: boolean;
+  /** Auto/Range/Wait 演奏态为 true：不让音区重叠等提示卡顶替 null，只保留 fallbackCard 里的按错或外部卡。 */
+  readonly suppressStageCard: boolean;
 }
 
 export function buildHintCard(params: BuildHintCardParams): ScreenHintCard | null {
@@ -162,31 +158,8 @@ export function buildHintCard(params: BuildHintCardParams): ScreenHintCard | nul
       tone: "info",
     };
   }
-  if (params.overlap && params.externalCard === null && !params.hasWrongPitches) {
+  if (!params.suppressStageCard && params.overlap && params.externalCard === null && !params.hasWrongPitches) {
     return OVERLAP_HINT_CARD;
-  }
-  const isWaitCard = params.fallbackCard?.title === "等待模式" || params.fallbackCard?.title === "区间练习";
-  if (isWaitCard && params.isWaitPlaying) {
-    const userNotes = params.groupNotes.filter((n) => params.requiredNoteIds.has(n.id));
-    const hit = userNotes.filter((n) => params.heldTargetPitches.has(n.pitch));
-    const remaining = userNotes.filter((n) => !params.heldTargetPitches.has(n.pitch));
-    const isRange = params.isRangeMode === true;
-    return {
-      title: isRange ? "区间练习" : "等待模式",
-      lines: [
-        remaining.length === 0
-          ? "用户目标已全部按对，即将前进"
-          : hit.length === 0
-            ? `等待目标音：还差 ${remaining.map((n) => midiToNoteName(n.pitch)).join("、")}`
-            : `已按对 ${hit.map((n) => midiToNoteName(n.pitch)).join("、")}，还差 ${remaining.map((n) => midiToNoteName(n.pitch)).join("、")}`,
-        params.hasAutoNotes
-          ? "青色「自动」标记音由系统完成，只需按对剩余琥珀色目标键"
-          : isRange
-            ? "按对全部目标音才前进，弹完最后一组自动回到区间起点"
-            : "按对全部用户目标音后曲谱才前进，按错正常发声不前进",
-      ],
-      tone: "info",
-    };
   }
   return params.fallbackCard;
 }
@@ -195,31 +168,25 @@ export interface BuildStatusItemsParams {
   readonly inReplay: boolean;
   readonly replayPedalDown: boolean;
   readonly indicators: AssistIndicators;
-  readonly sustainMode: SustainMode;
-  readonly scoreLoaded: boolean;
 }
 
+/** 底部只保留手动踏板与延音保持两项：普通态看实时踏板与有效延音，回放态看录音踏板。 */
 export function buildStatusItems(params: BuildStatusItemsParams): readonly AssistStatusItem[] {
-  if (params.inReplay) {
-    const pedal = params.replayPedalDown;
-    return [
-      { key: "manualPedal", label: `录音 手动踏板 ${pedal ? "已踩下" : "未踩下"}`, hint: "来自录音事件", on: pedal },
-      { key: "transpose", label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
-      { key: "sustainMode", label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
-      { key: "autoBlack", label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
-      { key: "autoReplace", label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
-      { key: "sustainHold", label: pedal ? "录音 延音保持中" : "录音 延音未保持", on: pedal },
-    ];
-  }
-  const { indicators: ind, sustainMode } = params;
-  const sustainLabel = sustainMode === SustainMode.Sustained ? "持续延音" : sustainMode === SustainMode.Score ? "曲谱延音" : "关闭";
+  const ind = params.indicators;
+  const pedalOn = params.inReplay ? params.replayPedalDown : ind.manualPedal;
+  const sustainOn = params.inReplay ? params.replayPedalDown : ind.effectiveSustain;
   return [
-    { key: "manualPedal", label: `手动踏板 ${ind.manualPedal ? "已踩下" : "未踩下"}`, hint: "空格", on: ind.manualPedal },
-    { key: "transpose", label: `自动升降调 ${ind.autoTranspose ? "开启" : "关闭"}`, hint: !params.scoreLoaded && ind.autoTranspose ? "未加载不执行" : "对齐音高", on: ind.autoTranspose },
-    { key: "sustainMode", label: `延音模式 ${sustainLabel}`, hint: sustainMode === SustainMode.Score ? "按曲谱时间" : "按音符时间", on: ind.sustainModeActive },
-    { key: "autoBlack", label: `自动黑键 ${ind.autoBlackKey ? "开启" : "关闭"}`, hint: !params.scoreLoaded && ind.autoBlackKey ? "未加载不执行" : "系统代弹", on: ind.autoBlackKey },
-    { key: "autoReplace", label: "超范围自动代弹", hint: ind.autoOutOfScope ? "开启" : "关闭", on: ind.autoOutOfScope },
-    { key: "sustainHold", label: ind.effectiveSustain ? "延音保持中" : "延音未保持", on: ind.effectiveSustain },
+    {
+      key: "manualPedal",
+      label: `手动踏板 ${pedalOn ? "已踩下" : "未踩下"}`,
+      hint: params.inReplay ? "录音" : "空格",
+      on: pedalOn,
+    },
+    {
+      key: "sustainHold",
+      label: sustainOn ? "延音保持中" : "延音未保持",
+      on: sustainOn,
+    },
   ];
 }
 

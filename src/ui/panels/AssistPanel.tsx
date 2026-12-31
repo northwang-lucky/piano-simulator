@@ -31,7 +31,7 @@ interface AssistRowSpec {
   readonly select: ReactNode;
 }
 
-/** A-55：四个独立 select（关闭/开启；延音三档），默认全关；本轮仅保存选择与指示灯状态，规则调度在阶段 D 接入。 */
+/** 辅助功能配置弹窗（620×696）：五个独立 select，默认全部关闭；选择直接驱动运行时辅助与手动力度规则。 */
 export function AssistPanel({ settings, onChange, onClose, disabled = false }: AssistPanelProps) {
   const rows: readonly AssistRowSpec[] = [
     {
@@ -86,20 +86,33 @@ export function AssistPanel({ settings, onChange, onClose, disabled = false }: A
         />
       ),
     },
+    {
+      id: "autoKeyVelocity",
+      title: "自动按键力度",
+      desc: "开启后手弹按曲谱力度取音，未命中用 80；不影响自动演奏",
+      select: (
+        <WoodSelect
+          name="自动按键力度"
+          options={ON_OFF_OPTIONS}
+          value={settings.autoKeyVelocity ? "on" : "off"}
+          onChange={(value) => onChange({ ...settings, autoKeyVelocity: value === "on" })}
+        />
+      ),
+    },
   ];
 
   return (
     <ModalFrame
       width={620}
-      height={636}
+      height={696}
       title="辅助功能"
-      subtitle="统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；默认全部关闭，手动操作不会改变选中项。"
+      subtitle="统一管理升降调、延音、黑键、超范围代弹与自动按键力度；默认全部关闭，手动操作不改变选中项。"
       onScrimClick={onClose}
       footer={(
         <PanelButton label="完成" variant="primary" onClick={onClose} width={132} />
       )}
     >
-      <fieldset disabled={disabled} style={{ border: "none", padding: 0, margin: 0, position: "relative", height: 440 }}>
+      <fieldset disabled={disabled} style={{ border: "none", padding: 0, margin: 0, position: "relative", height: 516 }}>
         {rows.map((row, index) => (
           <div
             key={row.id}
@@ -113,11 +126,11 @@ export function AssistPanel({ settings, onChange, onClose, disabled = false }: A
             <div className="assist-row-select">{row.select}</div>
           </div>
         ))}
-        <div className="info-note-lines assist-notes" style={{ position: "absolute", left: 0, top: 352 }}>
-          <div className="info-note-line">四个配置项各用一个独立 select，每个只控制对应功能，不影响其他辅助功能的组合开启。</div>
-          <div className="info-note-line">超范围自动代弹关闭时，超出的目标音改由另一只手的空闲键补位；另一只手也满载时由系统自动发声。</div>
-          <div className="info-note-line">辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。</div>
-          <div className="info-note-line">Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。</div>
+        <div className="info-note-lines assist-notes" style={{ position: "absolute", left: 0, top: 436 }}>
+          <div className="info-note-line">五个配置项各用一个独立 select，每个只控制对应功能，互不影响组合开启。</div>
+          <div className="info-note-line">自动按键力度开启后按当前目标、发声同音与 80 顺序取力度，自动演奏不变。</div>
+          <div className="info-note-line">超范围自动代弹关闭时超出音由另一只手补位；辅助功能不改写原曲谱。</div>
+          <div className="info-note-line">Q、E、逗号、句号和空格只产生当次控制效果，不改变这里的选中项。</div>
         </div>
       </fieldset>
     </ModalFrame>

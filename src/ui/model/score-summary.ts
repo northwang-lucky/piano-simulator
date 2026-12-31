@@ -1,6 +1,6 @@
 import { DEFAULT_TEMPO_BPM, midiToNoteName } from "../../core/index.ts";
 import {
-  FollowMode, ScoreTransportStatus, barAtTime, bpmAtTime, getCurrentTargetGroup, isWaitDrivenMode,
+  FollowMode, ScoreTransportStatus, barAtTime, bpmAtTime, getCurrentTargetGroup,
 } from "../../app/index.ts";
 import type { ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
 import {
@@ -34,7 +34,6 @@ export interface BuildScoreSummaryParams {
   readonly session: ScoreSessionState;
   readonly wrongCard: { readonly title: string; readonly lines: readonly string[] } | null;
   readonly externalCard: ScreenHintCard | null;
-  readonly heldTargetPitches: ReadonlySet<number>;
   readonly rangeConfig?: RangePracticeConfigState | null;
   readonly countdownActive?: boolean;
 }
@@ -78,7 +77,7 @@ function buildDefaultTargetLine(
 
 /** 纯函数：把曲谱会话状态格式化为玻璃屏上的信息行、目标行、模式行、轮数行、进度与提示条。 */
 export function buildScoreSummary(input: BuildScoreSummaryParams): ScoreSummaryView {
-  const { loadedScore, groups, session, wrongCard, externalCard, heldTargetPitches } = input;
+  const { loadedScore, groups, session, wrongCard, externalCard } = input;
   const activeGroups = input.activeGroups ?? groups;
   const currentGroup = getCurrentTargetGroup(session, activeGroups);
   const targetPitchLabels = (currentGroup?.notes ?? []).map((note) => midiToNoteName(note.pitch));
@@ -122,7 +121,7 @@ export function buildScoreSummary(input: BuildScoreSummaryParams): ScoreSummaryV
   const roundLine = activeRange !== null ? formatRangeRoundText({ round: activeRange.round }) : null;
 
   const hintCard = buildSessionHintCard({
-    session, currentGroup, heldTargetPitches, wrongCard, externalCard,
+    session, wrongCard, externalCard,
     countdownActive: input.countdownActive === true, isRange: session.mode === FollowMode.Range,
   });
 
@@ -147,16 +146,15 @@ export function buildScoreSummary(input: BuildScoreSummaryParams): ScoreSummaryV
 
 interface BuildSessionHintCardParams {
   readonly session: ScoreSessionState;
-  readonly currentGroup: ScoreTargetGroup | null;
-  readonly heldTargetPitches: ReadonlySet<number>;
   readonly wrongCard: { readonly title: string; readonly lines: readonly string[] } | null;
   readonly externalCard: ScreenHintCard | null;
   readonly countdownActive: boolean;
   readonly isRange: boolean;
 }
 
+// 提示卡优先级：按错警告 > 外部互斥卡 > 倒计时与 Auto/Range/Wait 演奏态不显示 > 通用暂停或载入卡（区间待播也不显示）。
 function buildSessionHintCard(params: BuildSessionHintCardParams): ScreenHintCard | null {
-  const { session, currentGroup, heldTargetPitches, wrongCard, externalCard, countdownActive, isRange } = params;
+  const { session, wrongCard, externalCard, countdownActive, isRange } = params;
   if (wrongCard !== null) {
     return { ...wrongCard, tone: "warn" };
   }
@@ -164,40 +162,9 @@ function buildSessionHintCard(params: BuildSessionHintCardParams): ScreenHintCar
     return externalCard;
   }
   if (countdownActive) {
-    return {
-      title: "即将开始",
-      lines: ["倒计时结束后开始，期间曲谱不推进也不触发自动发声", "点「暂停」或按 Escape 可取消倒计时"],
-      tone: "info",
-    };
+    return null;
   }
   if (session.status === ScoreTransportStatus.Playing) {
-    if (session.mode === FollowMode.Auto) {
-      return {
-        title: "自动演奏",
-        lines: [
-          "系统按曲谱原音高和曲谱时间自动发声并高亮琴键",
-          "音高不受左右手 12 键范围限制",
-          "你可以同时按键加花，不影响曲谱进度和自动调度",
-        ],
-        tone: "info",
-      };
-    }
-    if (isWaitDrivenMode(session.mode) && currentGroup !== null) {
-      const remaining = currentGroup.notes.filter((note) => !heldTargetPitches.has(note.pitch));
-      const hit = currentGroup.notes.filter((note) => heldTargetPitches.has(note.pitch));
-      return {
-        title: isRange ? "区间练习" : "等待模式",
-        lines: [
-          remaining.length === 0
-            ? "目标已全部按对，即将前进"
-            : `已按对 ${hit.map((n) => midiToNoteName(n.pitch)).join("、") || "无"}，还差 ${remaining.map((n) => midiToNoteName(n.pitch)).join("、")}`,
-          isRange
-            ? "按对全部目标音后前进，弹完最后一组自动回到起点"
-            : "按对全部目标音后曲谱才前进，按错正常发声不前进",
-        ],
-        tone: "info",
-      };
-    }
     return null;
   }
   if (session.status === ScoreTransportStatus.Paused) {
@@ -207,11 +174,12 @@ function buildSessionHintCard(params: BuildSessionHintCardParams): ScreenHintCar
       tone: "info",
     };
   }
+  if (isRange) {
+    return null;
+  }
   return {
-    title: isRange ? "区间练习" : "曲谱已载入",
-    lines: isRange
-      ? ["点「播放」从区间起点开始，开始前先倒计时", "弹完区间最后一组自动回到起点，轮间不倒计时"]
-      : ["进度 00:00，当前目标是第 1 组", "点「播放」开始，载入完成后不会自动播放"],
+    title: "曲谱已载入",
+    lines: ["进度 00:00，当前目标是第 1 组", "点「播放」开始，载入完成后不会自动播放"],
     tone: "info",
   };
 }

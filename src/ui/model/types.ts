@@ -53,6 +53,7 @@ export interface AssistSettingsState {
   readonly sustainMode: SustainMode;
   readonly autoBlack: boolean;
   readonly autoReplace: boolean;
+  readonly autoKeyVelocity: boolean;
 }
 
 // 单个琴键的视觉状态：与设计的 keyStates 一一对应。

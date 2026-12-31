@@ -10,8 +10,6 @@ import { cancelSessionForCountdown, completeSessionForCountdown } from "../model
 
 // 统一 3 秒倒计时 hook：performance.now 驱动的单一 RAF 循环；完成、取消与失效全部经过 reducer 校验完整 request。
 
-const COUNTDOWN_HINT_TEXT = "即将开始";
-
 export interface ScoreCountdownDeps {
   readonly phase: AppPhase;
   readonly appStateRef: MutableRefObject<AppState>;
@@ -28,7 +26,6 @@ export interface ScoreCountdownDeps {
 
 export interface ScoreCountdownController {
   readonly countdownDigit: number | null;
-  readonly countdownHint: string | null;
   readonly beginCountdown: (source: ScoreCountdownSource, explicitSessionId?: number) => boolean;
   readonly cancelCountdown: () => void;
 }
@@ -153,7 +150,6 @@ export function useScoreCountdown(deps: ScoreCountdownDeps): ScoreCountdownContr
   const activeNow = deps.phase === AppPhase.ScoreCountdown && digitState !== null;
   return {
     countdownDigit: activeNow ? digitState : null,
-    countdownHint: activeNow ? COUNTDOWN_HINT_TEXT : null,
     beginCountdown,
     cancelCountdown,
   };

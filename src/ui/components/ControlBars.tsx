@@ -73,7 +73,8 @@ export function ControlBars(props: ControlBarsProps) {
   const removeDisabled = !canOpenRemove;
   // 录制中允许再次点击停止录制；未录制时按 StartRecording 可用性禁用（回放中、导出中、有未保存录音）。
   const recordDisabled = !recordingActive && !getActionAvailability(appState, AppActionType.StartRecording)[1];
-  const assistAny = assist.transpose || assist.sustainMode !== SustainMode.Off || assist.autoBlack || assist.autoReplace;
+  const assistAny = assist.transpose || assist.sustainMode !== SustainMode.Off || assist.autoBlack || assist.autoReplace
+    || assist.autoKeyVelocity;
 
   const plateW = 178;
   const btnX = 12 + plateW + 12;
