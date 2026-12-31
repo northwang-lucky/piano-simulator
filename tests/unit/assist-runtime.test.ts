@@ -154,15 +154,16 @@ describe("自动升降调与边界", () => {
 });
 
 describe("曲谱延音与指示灯", () => {
-  it("选中轨道音符一拍间隔释放，手动叠加且不关闭模式，回放不重算", () => {
+  it("空拍提前松开换踏板，手动叠加且不关闭模式，回放不重算", () => {
     const notes = [
-      { start: 0, end: 0.5 },
-      { start: 1.5, end: 2 },
+      { start: 0, end: 0.5, pitch: 60 },
+      { start: 1.5, end: 2, pitch: 64 },
     ];
     const segments = computeScorePedalTimeline(notes, [{ time: 0, bpm: 120 }], 1.5);
-    expect(segments).toHaveLength(2);
+    expect(segments).toEqual([{ down: 0, up: 1.35 }, { down: 1.5, up: 3.5 }]);
     expect(isScorePedalDownAt(segments, 0.25)).toBe(true);
-    expect(isScorePedalDownAt(segments, 0.75)).toBe(false);
+    expect(isScorePedalDownAt(segments, 1.4)).toBe(false);
+    expect(isScorePedalDownAt(segments, 1.5)).toBe(true);
 
     const config = { ...DEFAULT_ASSIST_CONFIG, sustainMode: SustainMode.Score };
     expect(resolveEffectiveSustain({ config, manualPedal: false, scorePedal: false, scoreLoaded: true, replayActive: false })).toBe(false);

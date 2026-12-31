@@ -37,6 +37,12 @@ export const SCORE_VELOCITY_TIME_EPSILON = 1e-4;
 export const SHIFT_LEFT_CODE = "ShiftLeft";
 export const SHIFT_RIGHT_CODE = "ShiftRight";
 
+// 曲谱延音方案 B：换踏板提前松开、最长连续保持拍数与拍点容差。
+export const PEDAL_LIFT_GAP_SEC = 0.15;
+export const PEDAL_MAX_HOLD_BEATS = 2;
+export const PEDAL_LIFT_GAP_BEAT_RATIO = 0.5;
+export const PEDAL_BEAT_EPSILON = 1e-4;
+
 export const BLACK_KEY_PITCH_CLASSES: ReadonlySet<number> = new Set([1, 3, 6, 8, 10]);
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 

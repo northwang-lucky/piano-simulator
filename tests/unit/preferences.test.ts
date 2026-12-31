@@ -1,16 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bindCustomCode,
   createDefaultSavedMapping,
   Hand,
   manualOctaveStep,
   restoreDefaultMapping,
+  SustainMode,
 } from "../../src/core/index.ts";
 import {
+  ASSIST_STORAGE_KEY,
   clearMappingPreferences,
+  DEFAULT_ASSIST_PREFERENCES,
+  loadAssistPreferences,
   loadMappingPreferences,
   MAPPING_STORAGE_KEY,
+  saveAssistPreferences,
   saveMappingPreferences,
+  type AssistPreferences,
   type MappingPreferencesStorage,
 } from "../../src/storage/index.ts";
 
@@ -46,5 +52,79 @@ describe("自定义映射本地持久化", () => {
     saveMappingPreferences(map, storage);
     clearMappingPreferences(storage);
     expect(loadMappingPreferences(storage)).toEqual(restoreDefaultMapping());
+  });
+});
+
+describe("辅助功能开关本地持久化", () => {
+  it("首次无存档返回默认全关，5 个字段往返保存，sustainMode 三档均保留", () => {
+    const storage = memoryStorage();
+    expect(loadAssistPreferences(storage)).toEqual(DEFAULT_ASSIST_PREFERENCES);
+
+    for (const mode of [SustainMode.Off, SustainMode.Sustained, SustainMode.Score]) {
+      const prefs: AssistPreferences = {
+        transpose: true,
+        sustainMode: mode,
+        autoBlack: true,
+        autoReplace: true,
+        autoKeyVelocity: true,
+      };
+      saveAssistPreferences(prefs, storage);
+      expect(loadAssistPreferences(storage)).toEqual(prefs);
+    }
+    expect(storage.getItem(MAPPING_STORAGE_KEY)).toBeNull();
+  });
+
+  it("逐字段校验：非法或缺失只回退该字段，保留其余合法项", () => {
+    const storage = memoryStorage({
+      [ASSIST_STORAGE_KEY]: JSON.stringify({
+        transpose: true,
+        sustainMode: "unknown",
+        autoBlack: "yes",
+        autoReplace: false,
+      }),
+    });
+    expect(loadAssistPreferences(storage)).toEqual({
+      transpose: true,
+      sustainMode: SustainMode.Off,
+      autoBlack: false,
+      autoReplace: false,
+      autoKeyVelocity: false,
+    });
+
+    const arrayStorage = memoryStorage({ [ASSIST_STORAGE_KEY]: "[]" });
+    expect(loadAssistPreferences(arrayStorage)).toEqual(DEFAULT_ASSIST_PREFERENCES);
+  });
+
+  it("坏 JSON 与无 storage 环境安全回退默认，不抛错", () => {
+    const storage = memoryStorage({ [ASSIST_STORAGE_KEY]: "{broken" });
+    expect(loadAssistPreferences(storage)).toEqual(DEFAULT_ASSIST_PREFERENCES);
+    expect(loadAssistPreferences(null)).toEqual(DEFAULT_ASSIST_PREFERENCES);
+    expect(saveAssistPreferences({ ...DEFAULT_ASSIST_PREFERENCES, transpose: true }, null)).toBeUndefined();
+  });
+
+  it("setItem 异常时警告但不阻塞，且不写入", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const storage = { ...memoryStorage(), setItem: () => { throw new Error("quota exceeded"); } };
+    expect(() => saveAssistPreferences({ ...DEFAULT_ASSIST_PREFERENCES, autoKeyVelocity: true }, storage))
+      .not.toThrow();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(storage.getItem(ASSIST_STORAGE_KEY)).toBeNull();
+    warn.mockRestore();
+  });
+
+  it("与自定义映射 key 独立，恢复默认映射不影响辅助开关", () => {
+    const storage = memoryStorage();
+    const prefs: AssistPreferences = {
+      transpose: true,
+      sustainMode: SustainMode.Score,
+      autoBlack: true,
+      autoReplace: true,
+      autoKeyVelocity: true,
+    };
+    saveMappingPreferences(createDefaultSavedMapping(), storage);
+    saveAssistPreferences(prefs, storage);
+    clearMappingPreferences(storage);
+    expect(loadAssistPreferences(storage)).toEqual(prefs);
+    expect(loadMappingPreferences(storage)).toEqual(createDefaultSavedMapping());
   });
 });
