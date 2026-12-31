@@ -92,7 +92,7 @@ export function AssistPanel({ settings, onChange, onClose, disabled = false }: A
     <ModalFrame
       width={620}
       height={636}
-      title="辅助模式"
+      title="辅助功能"
       subtitle="统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；默认全部关闭，手动操作不会改变选中项。"
       onScrimClick={onClose}
       footer={(

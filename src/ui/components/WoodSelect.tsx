@@ -11,11 +11,13 @@ export interface WoodSelectProps<T extends string> {
   readonly value: T;
   readonly onChange: (value: T) => void;
   readonly defaultOpen?: boolean;
+  /** 可选菜单最大高度：选项较多时限制菜单高度并内部滚动，避免越出弹窗或窗口底部。 */
+  readonly menuMaxHeight?: number;
 }
 
 /** 木质黄铜 select（168×36）：深木凹槽、黄铜细边、左值右箭头；菜单等宽 32 高选项，琥珀底加黄铜标记点。 */
 export function WoodSelect<T extends string>(props: WoodSelectProps<T>) {
-  const { name, options, value, onChange, defaultOpen = false } = props;
+  const { name, options, value, onChange, defaultOpen = false, menuMaxHeight } = props;
   const [open, setOpen] = useState(defaultOpen);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const current = options.find((option) => option.value === value) ?? options[0];
@@ -57,7 +59,12 @@ export function WoodSelect<T extends string>(props: WoodSelectProps<T>) {
         <span className={`wood-select-arrow ${open ? "is-up" : ""}`} />
       </button>
       {open && (
-        <ul className="wood-select-menu" role="listbox" aria-label={`${name}选项`}>
+        <ul
+          className="wood-select-menu"
+          role="listbox"
+          aria-label={`${name}选项`}
+          style={menuMaxHeight !== undefined ? { maxHeight: menuMaxHeight, overflowY: "auto" } : undefined}
+        >
           {options.map((option) => {
             const picked = option.value === value;
             return (

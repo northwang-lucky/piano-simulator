@@ -9,6 +9,24 @@ export const RANGE_CHIP_WIDTH = 132;
 export const WHITE_KEY_COUNT = 52;
 export const HINT_CARD_Y = 64;
 
+// 第二排槽位常量（与 r21 设计 12.1 及 main-build.js 一致，均相对横梁左边缘）。
+export const BAR2_BUTTON_WIDTH = 72;
+export const BAR2_BUTTON_HEIGHT = 66;
+export const BAR2_BUTTON_TOP = 8;
+export const BAR2_MODE_SLOT_X = [12, 84, 156, 228] as const;
+export const BAR2_DIVIDER_X = 319;
+export const BAR2_DIVIDER_TOP = 16;
+export const BAR2_DIVIDER_WIDTH = 2;
+export const BAR2_DIVIDER_HEIGHT = 44;
+export const BAR2_TOOL_SLOT_X = [340, 412, 484, 556] as const;
+export const BAR2_TOOLS_END_X = 628;
+export const BAR2_CHIP_RIGHT_MARGIN = 12;
+export const BAR2_CHIP_GAP = 8;
+export const BAR2_HINT_TOP = 30;
+export const BAR2_HINT_LEFT_GAP = 24;
+export const BAR2_HINT_RIGHT_GAP = 16;
+export const BAR2_HINT_FONT_SIZE = 13;
+
 export interface WindowLayout {
   readonly w: number;
   readonly h: number;
@@ -97,6 +115,39 @@ export function estimateTextWidth(text: string, size: number): number {
     }
   }
   return Math.ceil(width);
+}
+
+export interface Bar2RangeChipPosition {
+  readonly leftX: number;
+  readonly rightX: number;
+}
+
+export interface Bar2HintView {
+  readonly x: number;
+  readonly width: number;
+  readonly text: string;
+}
+
+/** 第二排右侧两张音区牌的相对横坐标，右对齐于横梁末端。 */
+export function getBar2RangeChipPosition(barW: number): Bar2RangeChipPosition {
+  const rightX = barW - BAR2_CHIP_RIGHT_MARGIN - RANGE_CHIP_WIDTH;
+  return { leftX: rightX - BAR2_CHIP_GAP - RANGE_CHIP_WIDTH, rightX };
+}
+
+/** 第二排中间提示：优先完整文案，其次短文案，剩余宽度都放不下时不画。 */
+export function resolveBar2Hint(barW: number, hintFull: string, hintShort: string): Bar2HintView {
+  const { leftX: chipLeftX } = getBar2RangeChipPosition(barW);
+  const x = BAR2_TOOLS_END_X + BAR2_HINT_LEFT_GAP;
+  const width = Math.max(0, chipLeftX - BAR2_HINT_RIGHT_GAP - x);
+  if (width <= 0) {
+    return { x, width: 0, text: "" };
+  }
+  const text = estimateTextWidth(hintFull, BAR2_HINT_FONT_SIZE) <= width
+    ? hintFull
+    : estimateTextWidth(hintShort, BAR2_HINT_FONT_SIZE) <= width
+      ? hintShort
+      : "";
+  return { x, width, text };
 }
 
 export function formatTimeSeconds(seconds: number): string {

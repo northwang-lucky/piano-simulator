@@ -37,6 +37,8 @@ export interface ReplayControllerParams {
   readonly dbCtl: RecordingDbController;
   readonly releaseLive: () => void;
   readonly closeLibrary: () => void;
+  /** 回放前取消停止态倒计时，使 AppState 与控制器 sessionRef 同步归零；由 PianoApp 注入 score.cancelCountdown。 */
+  readonly cancelScoreCountdown?: () => void;
 }
 
 export interface ReplayController {
@@ -159,6 +161,9 @@ export function useReplayController(params: ReplayControllerParams): ReplayContr
       return false;
     }
 
+    // 异步读取记录前先取消停止态倒计时，同步清零曲谱会话位置与目标索引。
+    p.cancelScoreCountdown?.();
+
     const db = p.dbCtl.getDb();
     const [loadErr, stored] = await db.loadRecording(recordId);
     if (loadErr !== null || stored === null) {
@@ -172,6 +177,14 @@ export function useReplayController(params: ReplayControllerParams): ReplayContr
       p.dbCtl.markUnusable(recordId);
       await p.dbCtl.refresh();
       p.dbCtl.showToast("录音事件数据损坏，无法回放，只保留删除。", "error");
+      return false;
+    }
+
+    // 异步读取期间若开始了新的曲谱会话或倒计时，重新核对空闲状态，避免过期读取覆盖新会话。
+    const stAfterLoad = p.getAppState();
+    const reasonAfterLoad = busyReasonText(stAfterLoad);
+    if (reasonAfterLoad !== null || !getActionAvailability(stAfterLoad, AppActionType.StartReplay)[1]) {
+      p.dbCtl.showToast(reasonAfterLoad ?? "当前模拟器不空闲，不能开始回放。", "warn");
       return false;
     }
 

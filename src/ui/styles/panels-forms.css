@@ -214,7 +214,7 @@
   line-height: 18px;
 }
 
-/* 辅助模式弹窗 */
+/* 辅助功能弹窗 */
 .assist-row {
   padding: 0 16px;
   display: flex;
@@ -240,6 +240,60 @@
 }
 .assist-notes .info-note-line {
   line-height: 24px;
+}
+
+/* 区间练习设置弹窗（560×420，对齐 panel-range.js；收敛后只用普通或琥珀说明，不加红色描边） */
+.range-practice-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 64px;
+  padding: 0;
+}
+.range-practice-row-title {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink-silk);
+}
+.range-practice-row-desc {
+  position: absolute;
+  left: 16px;
+  top: 38px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-silk);
+  opacity: 0.95;
+}
+.range-practice-row-select {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  width: 168px;
+  height: 36px;
+}
+.range-practice-notes {
+  position: absolute;
+  left: 0;
+  top: 160px;
+  width: 100%;
+}
+.range-practice-note-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--ink-silk);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.range-practice-clamp-note {
+  color: var(--ink-mode);
+  font-weight: 500;
 }
 
 /* 木质黄铜 select */

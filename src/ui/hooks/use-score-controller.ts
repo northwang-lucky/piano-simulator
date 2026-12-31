@@ -1,33 +1,37 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { DEFAULT_SPLIT_MIDI, midiToNoteName } from "../../core/index.ts";
+import { midiToNoteName } from "../../core/index.ts";
 import {
-  AppActionType, FollowMode, ScoreTransportStatus, createScoreSession, pauseScoreSession, advanceScoreClock,
-  applyScoreInput, commitScoreAdvance, createInitialAppState, getActionAvailability, getCurrentTargetGroup,
-  reduceAppState, restartScoreSession, resumeScoreSession, startScoreSession, stopScoreSession,
+  AppActionType, AppPhase, FollowMode, ScoreCountdownSource, ScoreTransportStatus, advanceScoreClock, applyScoreInput,
+  convergeRangePractice, createInitialAppState, createRangePracticeSession, createScoreSession, getActionAvailability,
+  getCurrentTargetGroup, getMeasureBarCount, getRangeTargetGroups, isWaitDrivenMode, pauseScoreSession, reduceAppState,
+  stopScoreSession, usesScoreClock,
 } from "../../app/index.ts";
-import type { AppAction, AppState, ScoreInputOptions, ScoreInputResult, ScoreSessionState, ScoreTargetGroup } from "../../app/index.ts";
-import { parseScoreFile } from "../../parsers/index.ts";
+import type {
+  AppAction, AppState, MeasureTimeline, ScoreInputOptions, ScoreInputResult, ScoreSessionState, ScoreTargetGroup,
+} from "../../app/index.ts";
 import type { ScoreParseError, UnifiedScore } from "../../parsers/index.ts";
-import {
-  applyDraftToScore, buildScoreGroups, buildTimedScoreNotes, buildTrackDraft,
-  playableTrackCount, scoreFormatLabel, scoreTrackUnit,
-} from "../model/score-view.ts";
+import { buildScoreGroups, buildTimedScoreNotes } from "../model/score-view.ts";
 import { buildScoreSummary } from "../model/score-summary.ts";
 import type { ScoreSummaryView } from "../model/score-summary.ts";
+import { advanceWaitSession, switchSessionMode } from "../model/score-transitions.ts";
 import { ModalKind } from "../model/types.ts";
 import type {
-  ImportSelectionFile, LoadedScoreSessionData, PendingScoreData, ScreenHintCard, TrackDraftItem,
+  ImportSelectionFile, LoadedScoreSessionData, RangePracticeConfigState, RangePracticeDraft, ScreenHintCard, TrackDraftItem,
 } from "../model/types.ts";
 import type { FallingNoteItem, ScreenCanvasFrame } from "../components/ScoreScreen.tsx";
+import { useScoreModals } from "./use-score-modals.ts";
+import type { CommitLoadedScoreInput, SplitOrigin } from "./use-score-modals.ts";
+import { useScoreCountdown } from "./use-score-countdown.ts";
+
+export type { SplitOrigin } from "./use-score-modals.ts";
 
 const LOOKAHEAD_HEIGHT_RATIO = 115;
 const CLOCK_SYNC_INTERVAL_MS = 80;
 const WRONG_CARD_DURATION_MS = 1600;
 const WRONG_KEY_DURATION_MS = 520;
 const HINT_CARD_BASE_Y = 64;
-
-export type SplitOrigin = "import" | "trackSelect" | "main";
+const NOTE_TIME_EPSILON = 1e-4;
 
 export interface ScoreControllerParams {
   readonly audioCurrentTime: () => number;
@@ -41,13 +45,25 @@ export interface ScoreController {
   readonly appState: AppState;
   readonly modal: ModalKind;
   readonly loadedScore: LoadedScoreSessionData | null;
-  readonly pendingScore: PendingScoreData | null;
+  readonly pendingScore: {
+    readonly score: UnifiedScore;
+    readonly displayName: string;
+    readonly fileName: string;
+    readonly sourceMeta: string;
+  } | null;
   readonly trackDraft: readonly TrackDraftItem[];
   readonly importSplitMidi: number;
   readonly effectiveSplitMidi: number;
   readonly splitOrigin: SplitOrigin;
   readonly session: ScoreSessionState;
+  /** 全部曲谱目标组：供区间设置面板、总时长与完整进度使用。 */
   readonly groups: readonly ScoreTargetGroup[];
+  /** 当前会话目标组：区间练习为 rangeGroups，其余模式为 groups。 */
+  readonly activeGroups: readonly ScoreTargetGroup[];
+  readonly rangeGroups: readonly ScoreTargetGroup[];
+  readonly rangeConfig: RangePracticeConfigState | null;
+  readonly countdownDigit: number | null;
+  readonly countdownHint: string | null;
   readonly parseFailure: { readonly fileName: string; readonly error: ScoreParseError } | null;
   readonly wrongPitches: ReadonlyMap<number, number>;
   readonly heldTargetPitches: ReadonlySet<number>;
@@ -69,6 +85,8 @@ export interface ScoreController {
   readonly startOrResumeScore: () => void;
   readonly pauseScore: () => void;
   readonly restartScore: () => void;
+  readonly cancelCountdown: () => void;
+  readonly confirmRangePractice: (bounds: RangePracticeDraft) => void;
   readonly setFollowMode: (mode: FollowMode) => void;
   readonly requestRemoveScore: () => void;
   readonly cancelRemoveScore: () => void;
@@ -76,40 +94,53 @@ export interface ScoreController {
   readonly handleStruckPitch: (pitch: number) => void;
   readonly handleReleasedPitch: (pitch: number) => void;
   readonly clearWrongFeedback: () => void;
-  readonly dispatch: React.Dispatch<AppAction>;
+  readonly dispatch: (action: AppAction) => AppState;
   readonly sessionRunId: number;
   readonly getSessionNow: () => ScoreSessionState;
   readonly advanceAutoGroup: () => void;
 }
-
 export function useScoreController(params: ScoreControllerParams): ScoreController {
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
   const [appState, dispatch] = useReducer(reduceAppState, undefined, createInitialAppState);
-  const appStateRef = useRef(appState);
+  const appStateRef = useRef<AppState>(appState);
   appStateRef.current = appState;
 
-  const [modal, setModal] = useState<ModalKind>(ModalKind.None);
-  const [splitOrigin, setSplitOrigin] = useState<SplitOrigin>("main");
-  const [pendingScore, setPendingScore] = useState<PendingScoreData | null>(null);
-  const [trackDraft, setTrackDraft] = useState<TrackDraftItem[]>([]);
-  const [importSplitMidi, setImportSplitMidi] = useState<number>(DEFAULT_SPLIT_MIDI);
-  const [parseFailure, setParseFailure] = useState<{ fileName: string; error: ScoreParseError } | null>(null);
+  // 同步镜像 reducer 结果，保证同一事件内连续 dispatch 读到最新 scoreSessionId/phase，不拿到过期 ref。
+  const dispatchApp = useCallback((action: AppAction): AppState => {
+    const next = reduceAppState(appStateRef.current, action);
+    appStateRef.current = next;
+    dispatch(action);
+    return next;
+  }, []);
 
   const [loadedScore, setLoadedScore] = useState<LoadedScoreSessionData | null>(null);
-  const loadedScoreRef = useRef(loadedScore);
+  const loadedScoreRef = useRef<LoadedScoreSessionData | null>(loadedScore);
   loadedScoreRef.current = loadedScore;
 
   const [session, setSession] = useState<ScoreSessionState>(() => createScoreSession([], FollowMode.Free));
-  const sessionRef = useRef(session);
+  const sessionRef = useRef<ScoreSessionState>(session);
   const [sessionRunId, setSessionRunId] = useState(0);
   const getSessionNow = useCallback((): ScoreSessionState => sessionRef.current, []);
-
-  const updateSession = (next: ScoreSessionState): void => {
+  const bumpSessionRun = useCallback((): void => setSessionRunId((value) => value + 1), []);
+  const updateSession = useCallback((next: ScoreSessionState): void => {
     sessionRef.current = next;
     setSession(next);
-  };
+  }, []);
+
+  const [rangeGroups, setRangeGroups] = useState<readonly ScoreTargetGroup[]>([]);
+  const rangeGroupsRef = useRef<readonly ScoreTargetGroup[]>(rangeGroups);
+  const [rangeConfig, setRangeConfig] = useState<RangePracticeConfigState | null>(null);
+  const rangeConfigRef = useRef<RangePracticeConfigState | null>(rangeConfig);
+  const setRangeGroupsBoth = useCallback((next: readonly ScoreTargetGroup[]): void => {
+    rangeGroupsRef.current = next;
+    setRangeGroups(next);
+  }, []);
+  const setRangeConfigBoth = useCallback((next: RangePracticeConfigState | null): void => {
+    rangeConfigRef.current = next;
+    setRangeConfig(next);
+  }, []);
 
   const [wrongPitches, setWrongPitches] = useState<ReadonlyMap<number, number>>(new Map());
   const wrongPitchesRef = useRef(wrongPitches);
@@ -131,7 +162,15 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
   const timedNotesRef = useRef(timedNotes);
   timedNotesRef.current = timedNotes;
 
-  const clearWrongFeedback = useCallback(() => {
+  const getActiveGroupsNow = useCallback((): readonly ScoreTargetGroup[] => (
+    sessionRef.current.mode === FollowMode.Range ? rangeGroupsRef.current : groupsRef.current
+  ), []);
+  const activeGroups = useMemo(
+    () => (session.mode === FollowMode.Range ? rangeGroups : groups),
+    [session.mode, rangeGroups, groups],
+  );
+
+  const clearWrongFeedback = useCallback((): void => {
     if (wrongTimerRef.current !== null) {
       window.clearTimeout(wrongTimerRef.current);
       wrongTimerRef.current = null;
@@ -140,9 +179,14 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     setWrongCard(null);
   }, []);
 
-  const scheduleWrongClear = (pitch: number): void => {
-    const now = performance.now();
-    setWrongPitches((prev) => new Map(prev).set(pitch, now + WRONG_KEY_DURATION_MS));
+  const clearTransient = useCallback((): void => {
+    heldTargetRef.current = new Set();
+    setHeldTargetPitches(new Set());
+    clearWrongFeedback();
+  }, [clearWrongFeedback]);
+
+  const scheduleWrongClear = useCallback((pitch: number): void => {
+    setWrongPitches((prev) => new Map(prev).set(pitch, performance.now() + WRONG_KEY_DURATION_MS));
     window.setTimeout(() => {
       setWrongPitches((prev) => {
         const next = new Map(prev);
@@ -157,212 +201,229 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
       window.clearTimeout(wrongTimerRef.current);
     }
     wrongTimerRef.current = window.setTimeout(() => setWrongCard(null), WRONG_CARD_DURATION_MS);
-  };
+  }, []);
 
-  interface CommitLoadParams {
-    readonly score: UnifiedScore;
-    readonly displayName: string;
-    readonly sourceMeta: string;
-    readonly splitMidi: number;
-    readonly startNow: boolean;
-  }
-
-  const commitLoadAndStart = (input: CommitLoadParams): void => {
-    const { score, displayName, sourceMeta, splitMidi, startNow } = input;
+  // 曲谱只载入不播放：进入 IdleWithScore、位置 0、目标第 1 组；清空旧区间，原 Range 模式回到 Free。
+  const commitLoadedScore = useCallback((input: CommitLoadedScoreInput): void => {
+    const { score, displayName, sourceMeta, splitMidi } = input;
     const nextLoaded: LoadedScoreSessionData = { score, displayName, sourceMeta, splitMidi };
-    loadedScoreRef.current = nextLoaded;
-    setLoadedScore(nextLoaded);
-    setPendingScore(null);
-    setParseFailure(null);
-    setModal(ModalKind.None);
-    heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
-    setExternalCard(null);
-    clearWrongFeedback();
-
     const nextTimed = buildTimedScoreNotes(score, splitMidi);
     const nextGroups = buildScoreGroups(nextTimed);
+    const st = appStateRef.current;
+    const nextMode = st.followMode === FollowMode.Range ? FollowMode.Free : st.followMode;
+
+    loadedScoreRef.current = nextLoaded;
+    setLoadedScore(nextLoaded);
     groupsRef.current = nextGroups;
     timedNotesRef.current = nextTimed;
-    let nextSession = createScoreSession(nextGroups, appStateRef.current.followMode);
-    if (startNow && nextGroups.length > 0) {
-      nextSession = startScoreSession(nextSession);
-      dispatch({ type: AppActionType.LoadScore });
-      dispatch({ type: AppActionType.StartScore });
-    } else {
-      dispatch({ type: AppActionType.LoadScore });
-      dispatch({ type: AppActionType.StopScore });
-    }
-    setSessionRunId((value) => value + 1);
-    updateSession(nextSession);
-  };
+    setRangeGroupsBoth([]);
+    setRangeConfigBoth(null);
+    setExternalCard(null);
+    clearTransient();
+    paramsRef.current.onClearLiveForSessionChange?.();
 
-  const importSource = useCallback((source: ImportSelectionFile) => {
-    const [err, score] = parseScoreFile({ fileName: source.fileName, data: source.data });
-    if (err !== null) {
-      setParseFailure({ fileName: source.fileName, error: err });
-      setModal(ModalKind.ParseError);
+    if (st.followMode === FollowMode.Range) {
+      dispatchApp({ type: AppActionType.SetFollowMode, mode: FollowMode.Free });
+    }
+    dispatchApp({ type: AppActionType.LoadScore });
+    updateSession(createScoreSession(nextGroups, nextMode));
+    bumpSessionRun();
+  }, [bumpSessionRun, clearTransient, dispatchApp, setRangeConfigBoth, setRangeGroupsBoth, updateSession]);
+
+  const splitLoadedScore = useCallback((splitMidi: number): void => {
+    const ls = loadedScoreRef.current;
+    if (ls === null) {
       return;
     }
-    const draft = buildTrackDraft(score);
-    const pCount = playableTrackCount(draft);
-    const selectedCount = draft.filter((t) => t.selected && !t.disabled).length;
-    const meta = source.sourceMeta ?? `本地文件·${scoreFormatLabel(score)}·${Math.max(1, selectedCount)}${scoreTrackUnit(score)}`;
-    const displayName = source.displayName ?? (score.name === source.fileName || score.name.trim() === ""
-      ? source.fileName.replace(/\.(mid|midi|musicxml|xml)$/i, "")
-      : score.name);
-    setPendingScore({ score, displayName, fileName: source.fileName, sourceMeta: meta });
-    setTrackDraft(draft);
-    setImportSplitMidi(DEFAULT_SPLIT_MIDI);
-    setParseFailure(null);
-    if (pCount === 1) {
-      setSplitOrigin("import");
-      setModal(ModalKind.SplitPoint);
-    } else {
-      setModal(ModalKind.TrackSelect);
-    }
+    const next = { ...ls, splitMidi };
+    loadedScoreRef.current = next;
+    setLoadedScore(next);
   }, []);
 
-  const openModal = useCallback((kind: ModalKind) => {
-    if (kind === ModalKind.Import) {
-      const [err] = getActionAvailability(appStateRef.current, AppActionType.LoadScore);
-      if (err !== null) {
-        return;
-      }
-      setPendingScore(null);
-    }
-    setModal(kind);
-  }, []);
-
-  const closeModal = useCallback(() => {
-    if (modal === ModalKind.RemoveScore) {
-      dispatch({ type: AppActionType.CancelRemoveScoreConfirm });
-    }
-    setModal(ModalKind.None);
-  }, [modal]);
-
-  const requestRemoveScore = useCallback(() => {
-    const [err, allowed] = getActionAvailability(appStateRef.current, AppActionType.OpenRemoveScoreConfirm);
-    if (err !== null || !allowed) {
-      return;
-    }
-    dispatch({ type: AppActionType.OpenRemoveScoreConfirm });
-    setModal(ModalKind.RemoveScore);
-  }, []);
-
-  const cancelRemoveScore = useCallback(() => {
-    dispatch({ type: AppActionType.CancelRemoveScoreConfirm });
-    setModal(ModalKind.None);
-  }, []);
-
-  const confirmRemoveScore = useCallback(() => {
-    const [err, allowed] = getActionAvailability(appStateRef.current, AppActionType.RemoveScore);
-    if (err !== null || !allowed) {
-      return;
-    }
+  const cleanupForRemoveScore = useCallback((nextMode: FollowMode): void => {
     paramsRef.current.onClearLiveForSessionChange?.();
     loadedScoreRef.current = null;
     setLoadedScore(null);
-    setPendingScore(null);
-    heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
-    setExternalCard(null);
-    clearWrongFeedback();
-    const empty = createScoreSession([], appStateRef.current.followMode);
     groupsRef.current = [];
     timedNotesRef.current = [];
-    updateSession(empty);
-    dispatch({ type: AppActionType.ConfirmRemoveScore });
-    setModal(ModalKind.None);
-  }, [clearWrongFeedback]);
+    setRangeGroupsBoth([]);
+    setRangeConfigBoth(null);
+    setExternalCard(null);
+    clearTransient();
+    updateSession(createScoreSession([], nextMode));
+    bumpSessionRun();
+  }, [bumpSessionRun, clearTransient, setRangeConfigBoth, setRangeGroupsBoth, updateSession]);
+  const modals = useScoreModals({
+    appStateRef, dispatchApp, commitLoadedScore, splitLoadedScore, cleanupForRemoveScore,
+  });
 
-  const startOrResumeScore = useCallback(() => {
+  const {
+    countdownDigit, countdownHint, beginCountdown, cancelCountdown,
+  } = useScoreCountdown({
+    phase: appState.phase,
+    appStateRef,
+    sessionRef,
+    getActiveGroups: getActiveGroupsNow,
+    rangeConfigRef,
+    dispatchApp,
+    applySession: updateSession,
+    applyRangeConfig: setRangeConfigBoth,
+    onSessionRunChanged: bumpSessionRun,
+    onClearTransient: clearTransient,
+  });
+
+  const startOrResumeScore = useCallback((): void => {
     const st = appStateRef.current;
-    if (!st.scoreLoaded || loadedScoreRef.current === null) {
+    if (!st.scoreLoaded || loadedScoreRef.current === null || st.phase === AppPhase.ScoreCountdown) {
+      return;
+    }
+    if (!getActionAvailability(st, AppActionType.StartScore)[1]) {
       return;
     }
     const cur = sessionRef.current;
     if (cur.status === ScoreTransportStatus.Playing) {
       return;
     }
-    const next = cur.status === ScoreTransportStatus.Paused
-      ? resumeScoreSession(cur)
-      : startScoreSession({ ...cur, mode: st.followMode });
-    if (cur.status === ScoreTransportStatus.Stopped) {
-      setSessionRunId((value) => value + 1);
-    }
-    updateSession(next);
-    dispatch({ type: cur.status === ScoreTransportStatus.Paused ? AppActionType.ResumeScore : AppActionType.StartScore });
-  }, []);
+    const source = cur.status === ScoreTransportStatus.Paused || st.phase === AppPhase.ScorePaused
+      ? ScoreCountdownSource.Resume
+      : ScoreCountdownSource.Play;
+    beginCountdown(source);
+  }, [beginCountdown]);
 
-  const pauseScore = useCallback(() => {
+  const pauseScore = useCallback((): void => {
+    const st = appStateRef.current;
+    if (st.phase === AppPhase.ScoreCountdown || st.countdownRequest !== null) {
+      cancelCountdown();
+      return;
+    }
     const cur = sessionRef.current;
     if (cur.status !== ScoreTransportStatus.Playing) {
       return;
     }
     updateSession(pauseScoreSession(cur));
-    dispatch({ type: AppActionType.PauseScore });
-  }, []);
+    dispatchApp({ type: AppActionType.PauseScore });
+    bumpSessionRun();
+  }, [bumpSessionRun, cancelCountdown, dispatchApp, updateSession]);
 
-  const restartScore = useCallback(() => {
-    if (!appStateRef.current.scoreLoaded || loadedScoreRef.current === null) {
-      return;
-    }
-    const next = restartScoreSession({ ...sessionRef.current, mode: appStateRef.current.followMode });
-    heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
-    clearWrongFeedback();
-    setSessionRunId((value) => value + 1);
-    updateSession(next);
-    dispatch({ type: AppActionType.StartScore });
-  }, [clearWrongFeedback]);
-
-  const setFollowMode = useCallback((mode: FollowMode) => {
+  const restartScore = useCallback((): void => {
     const st = appStateRef.current;
-    if (!st.scoreLoaded || st.replayActive) {
+    if (!st.scoreLoaded || loadedScoreRef.current === null || st.phase === AppPhase.ScoreCountdown) {
       return;
     }
-    dispatch({ type: AppActionType.SetFollowMode, mode });
-    const cur = sessionRef.current;
-    const currentGroup = getCurrentTargetGroup(cur, groupsRef.current);
-    const position = currentGroup?.start ?? cur.position;
-    setSessionRunId((value) => value + 1);
-    updateSession({ ...cur, mode, position });
-    heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
-    clearWrongFeedback();
-  }, [clearWrongFeedback]);
-
-  const handleReleasedPitch = useCallback((pitch: number) => {
-    if (heldTargetRef.current.has(pitch)) {
-      const next = new Set(heldTargetRef.current);
-      next.delete(pitch);
-      heldTargetRef.current = next;
-      setHeldTargetPitches(next);
+    if (st.phase !== AppPhase.IdleWithScore && st.phase !== AppPhase.ScorePlaying && st.phase !== AppPhase.ScorePaused) {
+      return;
     }
+    if (!getActionAvailability(st, AppActionType.StartScore)[1]) {
+      return;
+    }
+    if (st.followMode === FollowMode.Range && rangeConfigRef.current !== null) {
+      setRangeConfigBoth({ ...rangeConfigRef.current, round: 1, loopFeedback: false });
+    }
+    beginCountdown(ScoreCountdownSource.Restart);
+  }, [beginCountdown, setRangeConfigBoth]);
+
+  const setFollowMode = useCallback((mode: FollowMode): void => {
+    const st = appStateRef.current;
+    if (!st.scoreLoaded || st.replayActive || st.recordingActive) {
+      return;
+    }
+    if (mode === FollowMode.Range) {
+      modals.openModal(ModalKind.RangePractice);
+      return;
+    }
+    if (mode === st.followMode && st.phase !== AppPhase.ScoreCountdown) {
+      return;
+    }
+    const switched = switchSessionMode({
+      session: sessionRef.current, nextMode: mode, appPhase: st.phase, allGroups: groupsRef.current,
+    });
+    setRangeConfigBoth(switched.rangeConfig);
+    if (switched.rangeConfig === null) {
+      setRangeGroupsBoth([]);
+    }
+    clearTransient();
+    // SetFollowMode 自身使倒计时请求失效并递增 scoreSessionId，reducer 与 session 同步回到非倒计时态。
+    dispatchApp({ type: AppActionType.SetFollowMode, mode });
+    updateSession(switched.session);
+    bumpSessionRun();
+  }, [bumpSessionRun, clearTransient, dispatchApp, modals.openModal, setRangeConfigBoth, setRangeGroupsBoth, updateSession]);
+
+  const confirmRangePractice = useCallback((bounds: RangePracticeDraft): void => {
+    const st = appStateRef.current;
+    const ls = loadedScoreRef.current;
+    if (ls === null || !st.scoreLoaded || st.replayActive || st.recordingActive) {
+      return;
+    }
+    const { tempoMap, timeSignatureMap } = ls.score;
+    const maxBar = getMeasureBarCount(groupsRef.current, tempoMap, timeSignatureMap);
+    const converged = convergeRangePractice({
+      requestedStartBar: bounds.startBar, requestedEndBar: bounds.endBar, maxBar,
+    });
+    const legalBounds = { startBar: converged.startBar, endBar: converged.endBar };
+    const timeline: MeasureTimeline = { tempoMap, timeSignatureMap };
+    const nextRangeGroups = getRangeTargetGroups(groupsRef.current, legalBounds, timeline);
+    if (nextRangeGroups.length === 0) {
+      return;
+    }
+    const nextConfig: RangePracticeConfigState = {
+      startBar: converged.startBar, endBar: converged.endBar, round: 1, loopFeedback: false,
+    };
+
+    paramsRef.current.onClearLiveForSessionChange?.();
+    clearTransient();
+    setExternalCard(null);
+    // SetFollowMode 会递增 scoreSessionId；dispatchApp 同步更新镜像后显式读取变更后的 id。
+    const modeSt = dispatchApp({ type: AppActionType.SetFollowMode, mode: FollowMode.Range });
+    setRangeGroupsBoth(nextRangeGroups);
+    setRangeConfigBoth(nextConfig);
+    updateSession(createRangePracticeSession(nextRangeGroups));
+    bumpSessionRun();
+    modals.closeModal();
+    beginCountdown(ScoreCountdownSource.Play, modeSt.scoreSessionId);
+  }, [beginCountdown, bumpSessionRun, clearTransient, dispatchApp, modals.closeModal, setRangeConfigBoth, setRangeGroupsBoth, updateSession]);
+
+  const handleReleasedPitch = useCallback((pitch: number): void => {
+    if (!heldTargetRef.current.has(pitch)) {
+      return;
+    }
+    const next = new Set(heldTargetRef.current);
+    next.delete(pitch);
+    heldTargetRef.current = next;
+    setHeldTargetPitches(next);
   }, []);
 
-  const commitInputAdvance = useCallback((cur: ScoreSessionState, result: ScoreInputResult) => {
-    const advanced = commitScoreAdvance(cur, groupsRef.current, result);
-    heldTargetRef.current = new Set();
-    setHeldTargetPitches(new Set());
-    clearWrongFeedback();
-    if (result.finished || advanced.status === ScoreTransportStatus.Stopped) {
-      updateSession(stopScoreSession(advanced));
-      dispatch({ type: AppActionType.StopScore });
-    } else {
-      updateSession(advanced);
+  const commitInputAdvance = useCallback((cur: ScoreSessionState, result: ScoreInputResult): void => {
+    const outcome = advanceWaitSession({
+      session: cur,
+      activeGroups: getActiveGroupsNow(),
+      result,
+      rangeConfig: rangeConfigRef.current,
+      scoreSessionId: appStateRef.current.scoreSessionId,
+    });
+    clearTransient();
+    if (outcome.rangeConfig !== rangeConfigRef.current) {
+      setRangeConfigBoth(outcome.rangeConfig);
     }
-  }, [clearWrongFeedback]);
+    updateSession(outcome.session);
+    if (outcome.looped && outcome.nextScoreSessionId !== null) {
+      // 区间末组循环：只递增会话编号并保持 Playing，不 StopScore、不重新倒计时。
+      dispatchApp({ type: AppActionType.AdvanceScoreSession, sessionId: outcome.nextScoreSessionId });
+      bumpSessionRun();
+      return;
+    }
+    if (outcome.stopSession) {
+      dispatchApp({ type: AppActionType.StopScore });
+    }
+  }, [bumpSessionRun, clearTransient, dispatchApp, getActiveGroupsNow, setRangeConfigBoth, updateSession]);
 
-  const handleStruckPitch = useCallback((pitch: number) => {
+  const handleStruckPitch = useCallback((pitch: number): void => {
+    const st = appStateRef.current;
     const cur = sessionRef.current;
-    if (cur.status !== ScoreTransportStatus.Playing || cur.mode !== FollowMode.Wait) {
+    if (st.phase === AppPhase.ScoreCountdown || cur.status !== ScoreTransportStatus.Playing || !isWaitDrivenMode(cur.mode)) {
       return;
     }
     const options: ScoreInputOptions = paramsRef.current.getInputOptions?.() ?? {};
     if (options.requiredNoteIds !== undefined && options.requiredNoteIds.size === 0) {
-      // 当前目标全部由系统自动完成，不由用户按键推进或判错。
       return;
     }
     const nextHeld = new Set(heldTargetRef.current);
@@ -370,34 +431,35 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     heldTargetRef.current = nextHeld;
     setHeldTargetPitches(nextHeld);
 
-    const result = applyScoreInput(cur, groupsRef.current, [...nextHeld], options);
+    const result = applyScoreInput(cur, getActiveGroupsNow(), [...nextHeld], options);
     if (result.wrongPitch) {
+      const modeText = cur.mode === FollowMode.Range ? "区间练习" : "等待模式";
       setWrongCard({
         title: `按错了 ${midiToNoteName(pitch)}`,
-        lines: ["非目标音符可正常发声，但等待模式不会前进", "请按亮起的琥珀色用户目标键"],
+        lines: [`非目标音符可正常发声，但${modeText}不会前进`, "请按亮起的琥珀色用户目标键"],
       });
       scheduleWrongClear(pitch);
     }
     if (result.advanced) {
       commitInputAdvance(cur, result);
     }
-  }, [commitInputAdvance]);
+  }, [commitInputAdvance, scheduleWrongClear]);
 
   const advanceAutoGroup = useCallback((): void => {
+    const st = appStateRef.current;
     const cur = sessionRef.current;
-    if (cur.status !== ScoreTransportStatus.Playing || cur.mode !== FollowMode.Wait) {
+    if (st.phase === AppPhase.ScoreCountdown || cur.status !== ScoreTransportStatus.Playing || !isWaitDrivenMode(cur.mode)) {
       return;
     }
-    const result = applyScoreInput(cur, groupsRef.current, [], {
-      requiredNoteIds: new Set(),
-      autoCompletedNoteIds: new Set(),
+    const result = applyScoreInput(cur, getActiveGroupsNow(), [], {
+      requiredNoteIds: new Set(), autoCompletedNoteIds: new Set(),
     });
     if (result.advanced) {
       commitInputAdvance(cur, result);
     }
-  }, [commitInputAdvance]);
+  }, [commitInputAdvance, getActiveGroupsNow]);
 
-  // 自由跟弹时钟：按音频时钟推进；UI 文本按 80ms 节流同步，Canvas 每帧读 frameRef。
+  // 自由与自动演奏走曲谱时钟；倒计时或暂停时 session.status 非 Playing 且 phase 非 ScorePlaying，不会推进。
   const lastTickTimeRef = useRef<number | null>(null);
   const lastSyncMsRef = useRef(0);
   useEffect(() => {
@@ -408,13 +470,18 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
       lastTickTimeRef.current = nowAudio;
       const delta = last === null ? 0 : Math.min(0.25, Math.max(0, nowAudio - last));
       const cur = sessionRef.current;
-      if (cur.status === ScoreTransportStatus.Playing && cur.mode === FollowMode.Free) {
-        const next = advanceScoreClock(cur, groupsRef.current, delta);
+      if (
+        cur.status === ScoreTransportStatus.Playing
+        && usesScoreClock(cur.mode)
+        && appStateRef.current.phase === AppPhase.ScorePlaying
+      ) {
+        const next = advanceScoreClock(cur, getActiveGroupsNow(), delta);
         if (next.status === ScoreTransportStatus.Stopped) {
           const stopped = stopScoreSession(next);
           sessionRef.current = stopped;
           setSession(stopped);
-          dispatch({ type: AppActionType.StopScore });
+          dispatchApp({ type: AppActionType.StopScore });
+          bumpSessionRun();
         } else {
           sessionRef.current = next;
           if (nowMs - lastSyncMsRef.current >= CLOCK_SYNC_INTERVAL_MS) {
@@ -427,37 +494,42 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, []);
-
-  const frameRef = useRef<ScreenCanvasFrame>({
-    notes: [],
-    position: 0,
-    visibleSeconds: 2.5,
-    hitLineColor: "#F5A623",
-    showNotes: false,
-    hintBottomY: 0,
-  });
+  }, [bumpSessionRun, dispatchApp, getActiveGroupsNow]);
 
   const summary = useMemo<ScoreSummaryView>(() => buildScoreSummary({
-    loadedScore, groups, session, wrongCard, externalCard, heldTargetPitches,
-  }), [loadedScore, groups, session, wrongCard, externalCard, heldTargetPitches]);
-
+    loadedScore, groups, activeGroups, session, wrongCard, externalCard, heldTargetPitches, rangeConfig,
+    countdownActive: appState.phase === AppPhase.ScoreCountdown,
+  }), [loadedScore, groups, activeGroups, session, wrongCard, externalCard, heldTargetPitches, rangeConfig, appState.phase]);
   hintCardForFrameRef.current = summary.hintCard;
+
+  const frameRef = useRef<ScreenCanvasFrame>({
+    notes: [], position: 0, visibleSeconds: 2.5, hitLineColor: "#F5A623", showNotes: false, hintBottomY: 0,
+  });
 
   useEffect(() => {
     let raf = 0;
     const pushFrame = (): void => {
       const cur = sessionRef.current;
-      const currentGroup = getCurrentTargetGroup(cur, groupsRef.current);
+      const active = getActiveGroupsNow();
+      const currentGroup = getCurrentTargetGroup(cur, active);
       const refPos = cur.position;
       const screenH = paramsRef.current.screenHeight;
       const visibleSeconds = Math.max(1.9, Math.min(3.6, screenH / LOOKAHEAD_HEIGHT_RATIO));
+      const rangeFirst = cur.mode === FollowMode.Range ? active[0] : undefined;
+      const rangeLast = cur.mode === FollowMode.Range ? active[active.length - 1] : undefined;
       const notes: FallingNoteItem[] = [];
       for (const note of timedNotesRef.current) {
+        if (rangeFirst === undefined || rangeLast === undefined) {
+          if (cur.mode === FollowMode.Range) {
+            continue;
+          }
+        } else if (note.start < rangeFirst.start - NOTE_TIME_EPSILON || note.start > rangeLast.start + NOTE_TIME_EPSILON) {
+          continue;
+        }
         if (note.end < refPos - 0.01 || note.start > refPos + visibleSeconds) {
           continue;
         }
-        if (cur.mode === FollowMode.Wait && currentGroup !== null && note.start < currentGroup.start - 1e-4) {
+        if (isWaitDrivenMode(cur.mode) && currentGroup !== null && note.start < currentGroup.start - NOTE_TIME_EPSILON) {
           continue;
         }
         let kind: FallingNoteItem["kind"] = "upcoming";
@@ -479,99 +551,31 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
         visibleSeconds,
         hitLineColor: wrongActive ? "#E5484D" : "#F5A623",
         showNotes: loadedScoreRef.current !== null && !appStateRef.current.replayActive,
-        hintBottomY: card !== null ? HINT_CARD_BASE_Y + 46 + card.lines.length * 20 : 52,
+        hintBottomY: card !== null ? HINT_CARD_BASE_Y + 46 + card.lines.length * 20 : HINT_CARD_BASE_Y - 12,
       };
       raf = window.requestAnimationFrame(pushFrame);
     };
     raf = window.requestAnimationFrame(pushFrame);
     return () => window.cancelAnimationFrame(raf);
-  }, []);
+  }, [getActiveGroupsNow]);
 
   return {
-    appState,
-    modal,
-    loadedScore,
-    pendingScore,
-    trackDraft,
-    importSplitMidi,
-    effectiveSplitMidi: loadedScore?.splitMidi ?? importSplitMidi,
-    splitOrigin,
-    session,
-    groups,
-    parseFailure,
-    wrongPitches,
-    heldTargetPitches,
-    timedNotes,
-    frameRef,
-    summary,
-    externalCard,
-    setExternalCard,
-    openModal,
-    closeModal,
-    importSource,
-    toggleTrack: (trackId) => {
-      setTrackDraft((prev) => prev.map((item) => item.id === trackId && !item.disabled ? { ...item, selected: !item.selected } : item));
-    },
-    assignTrack: (trackId, assignment) => {
-      setTrackDraft((prev) => prev.map((item) => item.id === trackId && !item.disabled ? { ...item, assignment } : item));
-    },
-    confirmTrackSelect: () => {
-      if (pendingScore === null || trackDraft.every((item) => !item.selected || item.disabled)) {
-        return;
-      }
-      const finalScore = applyDraftToScore(pendingScore.score, trackDraft);
-      commitLoadAndStart({ score: finalScore, displayName: pendingScore.displayName, sourceMeta: pendingScore.sourceMeta, splitMidi: importSplitMidi, startNow: true });
-    },
-    openSplitFromMain: () => {
-      if (loadedScore === null || appState.replayActive || appState.recordingActive) {
-        return;
-      }
-      setSplitOrigin("main");
-      setModal(ModalKind.SplitPoint);
-    },
-    openSplitFromTrackPanel: () => {
-      setSplitOrigin("trackSelect");
-      setModal(ModalKind.SplitPoint);
-    },
-    confirmSplitPoint: (nextSplit) => {
-      setImportSplitMidi(nextSplit);
-      if (splitOrigin === "trackSelect") {
-        setModal(ModalKind.TrackSelect);
-        return;
-      }
-      if (splitOrigin === "import" && pendingScore !== null) {
-        const finalScore = applyDraftToScore(pendingScore.score, trackDraft);
-        commitLoadAndStart({ score: finalScore, displayName: pendingScore.displayName, sourceMeta: pendingScore.sourceMeta, splitMidi: nextSplit, startNow: true });
-        return;
-      }
-      if (loadedScore !== null) {
-        loadedScoreRef.current = { ...loadedScore, splitMidi: nextSplit };
-        setLoadedScore(loadedScoreRef.current);
-      }
-      setModal(ModalKind.None);
-    },
-    cancelSplitPoint: () => {
-      if (splitOrigin === "import") {
-        setModal(ModalKind.Import);
-      } else if (splitOrigin === "trackSelect") {
-        setModal(ModalKind.TrackSelect);
-      } else {
-        setModal(ModalKind.None);
-      }
-    },
-    startOrResumeScore,
-    pauseScore,
-    restartScore,
-    setFollowMode,
-    requestRemoveScore,
-    cancelRemoveScore,
-    confirmRemoveScore,
-    handleStruckPitch,
-    handleReleasedPitch,
-    clearWrongFeedback,
-    dispatch,
-    sessionRunId,
-    getSessionNow,
-    advanceAutoGroup,
+    appState, modal: modals.modal, loadedScore,
+    pendingScore: modals.pendingScore, trackDraft: modals.trackDraft,
+    importSplitMidi: modals.importSplitMidi,
+    effectiveSplitMidi: loadedScore?.splitMidi ?? modals.importSplitMidi,
+    splitOrigin: modals.splitOrigin,
+    session, groups, activeGroups, rangeGroups, rangeConfig, countdownDigit, countdownHint,
+    parseFailure: modals.parseFailure, wrongPitches, heldTargetPitches, timedNotes, frameRef, summary,
+    externalCard, setExternalCard,
+    openModal: modals.openModal, closeModal: modals.closeModal, importSource: modals.importSource,
+    toggleTrack: modals.toggleTrack, assignTrack: modals.assignTrack, confirmTrackSelect: modals.confirmTrackSelect,
+    openSplitFromMain: modals.openSplitFromMain, openSplitFromTrackPanel: modals.openSplitFromTrackPanel,
+    confirmSplitPoint: modals.confirmSplitPoint, cancelSplitPoint: modals.cancelSplitPoint,
+    startOrResumeScore, pauseScore, restartScore, cancelCountdown, confirmRangePractice, setFollowMode,
+    requestRemoveScore: modals.requestRemoveScore, cancelRemoveScore: modals.cancelRemoveScore,
+    confirmRemoveScore: modals.confirmRemoveScore,
+    handleStruckPitch, handleReleasedPitch, clearWrongFeedback,
+    dispatch: dispatchApp, sessionRunId, getSessionNow, advanceAutoGroup,
   };
 }

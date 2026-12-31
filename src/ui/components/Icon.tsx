@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 
 export type IconName =
   | "score" | "eject" | "play" | "pause" | "restart" | "keyboard" | "note" | "clock"
-  | "record" | "import" | "export" | "check" | "warn" | "list" | "assist" | "stop" | "close";
+  | "record" | "import" | "export" | "check" | "warn" | "list" | "assist" | "stop" | "close"
+  | "autoPlay" | "rangeLoop";
 
 export interface IconProps {
   readonly name: IconName;
@@ -103,6 +104,20 @@ export function Icon({ name, size = 16, color = "currentColor", style }: IconPro
         </>
       )}
       {name === "stop" && <rect x={2} y={2} width={10} height={10} {...common} />}
+      {name === "autoPlay" && (
+        <>
+          <ellipse cx={2.5} cy={10} rx={2.5} ry={2} {...common} />
+          <rect x={4} y={1} width={2} height={9} {...common} />
+          <path d="M 8 2 L 14 6.5 L 8 11 Z" {...common} />
+        </>
+      )}
+      {name === "rangeLoop" && (
+        <>
+          <rect x={1} y={1} width={2} height={12} {...common} />
+          <rect x={11} y={1} width={2} height={12} {...common} />
+          <path d="M 10 3 L 4 7 L 10 11 Z" {...common} />
+        </>
+      )}
       {name === "close" && (
         <>
           <rect x={6} y={-1} width={2} height={16} {...common} transform="rotate(45 7 7)" />

@@ -39,6 +39,12 @@ export interface ScoreScreenProps {
   readonly splitDisabled?: boolean;
   readonly statusNote?: string | null;
   readonly playback?: ReplayScreenView | null;
+  /** 启动倒计时数字（3、2、1）；为 null、undefined 或小于等于 0 时不显示叠层。 */
+  readonly countdownDigit?: number | null;
+  /** 倒计时圆盘下方提示文案，默认「即将开始」。 */
+  readonly countdownHint?: string | null;
+  /** 区间练习轮数提示（如「区间练习 · 第 2 轮」），显示在右上角模式行下方。 */
+  readonly roundLine?: string | null;
 }
 
 const NOTE_COLORS: Record<CanvasNoteKind, { color: string; alpha: number }> = {
@@ -144,8 +150,17 @@ function drawFallingFrame(
   ctx.restore();
 }
 
+const COUNTDOWN_DEFAULT_NOTE = "即将开始";
+const COUNTDOWN_GLOW_SIZE = 220;
+const COUNTDOWN_PLATE_SIZE = 148;
+const COUNTDOWN_RING_SIZE = 164;
+const COUNTDOWN_NOTE_OFFSET_Y = 82;
+
 export function ScoreScreen(props: ScoreScreenProps) {
-  const { layout, infoLine, targetLine, modeLine, hintCard, frameRef, splitLabel, onOpenSplit, splitDisabled, statusNote, playback } = props;
+  const {
+    layout, infoLine, targetLine, modeLine, hintCard, frameRef, splitLabel, onOpenSplit,
+    splitDisabled, statusNote, playback, countdownDigit, countdownHint, roundLine,
+  } = props;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tableRef = useRef<KeyTable>(buildKeyTable(layout.whiteW, layout.blackW));
   tableRef.current = buildKeyTable(layout.whiteW, layout.blackW);
@@ -169,6 +184,13 @@ export function ScoreScreen(props: ScoreScreenProps) {
   const cardH = hintCard !== null ? 46 + hintCard.lines.length * 20 : 0;
   const cardX = Math.round((layout.keysW - cardW) / 2);
   const warn = hintCard?.tone === "warn" || hintCard?.tone === "record";
+  // 倒计时叠层只在曲谱画面显示（录音回放不启用），并完整裁切在 .score-screen 内。
+  const showCountdown = playback == null && countdownDigit !== null && countdownDigit !== undefined && countdownDigit > 0;
+  const midX = Math.round(layout.keysW / 2);
+  const midY = Math.round(layout.screenH / 2);
+  const countdownNoteText = countdownHint !== undefined && countdownHint !== null && countdownHint !== ""
+    ? countdownHint
+    : COUNTDOWN_DEFAULT_NOTE;
 
   return (
     <div
@@ -222,8 +244,18 @@ export function ScoreScreen(props: ScoreScreenProps) {
         {playback == null && modeLine !== null && (
           <div className="screen-mode-line" style={{ right: 18, top: 14 }}>{modeLine}</div>
         )}
+        {roundLine !== undefined && roundLine !== null && roundLine !== "" && (
+          <div className="screen-round-line" style={{ position: "absolute", right: 18, top: 36 }} data-round-line={roundLine}>
+            {roundLine}
+          </div>
+        )}
         {statusNote !== undefined && statusNote !== null && (
-          <div className="screen-status-note" style={{ position: "absolute", right: 18, top: 36 }}>{statusNote}</div>
+          <div
+            className="screen-status-note"
+            style={{ position: "absolute", right: 18, top: roundLine !== undefined && roundLine !== null && roundLine !== "" ? 56 : 36 }}
+          >
+            {statusNote}
+          </div>
         )}
         {hintCard !== null && (
           <div
@@ -246,6 +278,41 @@ export function ScoreScreen(props: ScoreScreenProps) {
             screenH={layout.screenH}
             hintCardLineCount={hintCard?.lines.length ?? 0}
           />
+        )}
+        {showCountdown && (
+          <div
+            className="score-countdown-layer"
+            role="status"
+            aria-live="polite"
+            aria-label={`倒计时 ${countdownDigit}`}
+            data-countdown-digit={countdownDigit}
+          >
+            <div className="countdown-scrim" />
+            <div
+              className="countdown-glow"
+              style={{ left: midX - COUNTDOWN_GLOW_SIZE / 2, top: midY - COUNTDOWN_GLOW_SIZE / 2 }}
+            />
+            <div
+              className="countdown-plate"
+              style={{ left: midX - COUNTDOWN_PLATE_SIZE / 2, top: midY - COUNTDOWN_PLATE_SIZE / 2 }}
+            />
+            <div
+              className="countdown-ring"
+              style={{ left: midX - COUNTDOWN_RING_SIZE / 2, top: midY - COUNTDOWN_RING_SIZE / 2 }}
+            />
+            <div
+              className="countdown-number"
+              style={{ left: midX - COUNTDOWN_PLATE_SIZE / 2, top: midY - 60 }}
+            >
+              {countdownDigit}
+            </div>
+            <div
+              className="countdown-note silk-text"
+              style={{ left: midX - 120, top: midY + COUNTDOWN_NOTE_OFFSET_Y }}
+            >
+              {countdownNoteText}
+            </div>
+          </div>
         )}
       </div>
     </div>

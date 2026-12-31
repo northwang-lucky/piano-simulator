@@ -1,7 +1,9 @@
 import { Hand, MIDI_MAX, MIDI_MIN, SustainMode, midiToNoteName, resolvePitchToCode } from "../../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../../core/index.ts";
-import { FollowMode, ScoreTransportStatus } from "../../app/index.ts";
+import { AppPhase, FollowMode, ScoreTransportStatus, isWaitDrivenMode } from "../../app/index.ts";
 import type { AppState } from "../../app/index.ts";
+import { ScoreTargetLineKind, buildTargetText, formatScoreTargetLine } from "./target-text.ts";
+import type { ScoreSummaryView } from "./score-summary.ts";
 import type { AssistIndicators } from "../../app/index.ts";
 import { formatTimeSeconds } from "./layout.ts";
 import { codeToShortLabel } from "./labels.ts";
@@ -68,7 +70,7 @@ export function buildKeyStates(params: BuildKeyStatesParams): Map<number, KeyVis
   const userTargetSet = new Set(params.userTargetPitches);
   for (const pitch of params.livePitches) {
     const isTarget = userTargetSet.has(pitch);
-    if (params.sessionStatus === ScoreTransportStatus.Playing && params.followMode === FollowMode.Wait && isTarget) {
+    if (params.sessionStatus === ScoreTransportStatus.Playing && isWaitDrivenMode(params.followMode) && isTarget) {
       map.set(pitch, "correct");
     } else {
       map.set(pitch, "down");
@@ -86,26 +88,46 @@ export function buildKeyStates(params: BuildKeyStatesParams): Map<number, KeyVis
 export interface BuildTargetLineParams {
   readonly replayActive: boolean;
   readonly scoreLoaded: boolean;
-  readonly fallback: string | null;
+  readonly summary: ScoreSummaryView;
+  readonly mode: FollowMode;
   readonly groupNotes: readonly { readonly id: number; readonly pitch: number }[];
   readonly autoNotes: readonly { readonly pitch: number }[];
   readonly requiredNoteIds: ReadonlySet<number>;
 }
 
+/** 目标行：音名主体考虑辅助用户/自动拆分，后缀统一走 target-text.ts 的 PRD 8.5 模板。 */
 export function buildTargetLine(params: BuildTargetLineParams): string | null {
+  const { summary, mode } = params;
   if (params.replayActive || !params.scoreLoaded) {
-    return params.fallback;
+    return summary.targetLine;
+  }
+  if (mode === FollowMode.Auto) {
+    return summary.targetText !== null
+      ? formatScoreTargetLine({ kind: ScoreTargetLineKind.Auto, targetText: summary.targetText })
+      : summary.targetLine;
   }
   const autoLabels = [...new Set(params.autoNotes.map((n) => midiToNoteName(n.pitch)))];
-  if (autoLabels.length === 0) {
-    return params.fallback;
+  let targetText = summary.targetText;
+  if (autoLabels.length > 0) {
+    const reqSet = params.requiredNoteIds;
+    const userLabels = [...new Set(params.groupNotes.filter((n) => reqSet.has(n.id)).map((n) => midiToNoteName(n.pitch)))];
+    targetText = buildTargetText({ userLabels, autoLabels });
   }
-  const reqSet = params.requiredNoteIds;
-  const userLabels = [...new Set(params.groupNotes.filter((n) => reqSet.has(n.id)).map((n) => midiToNoteName(n.pitch)))];
-  if (userLabels.length === 0) {
-    return `目标 ${autoLabels.join(" ")} · 全部由系统完成`;
+  if (targetText === null || targetText === "") {
+    return summary.targetLine;
   }
-  return `目标 ${userLabels.join(" ")} · ${autoLabels.join(" ")} 由系统完成`;
+  if (mode === FollowMode.Range) {
+    if (summary.rangeLoopFeedback) {
+      return formatScoreTargetLine({ kind: ScoreTargetLineKind.RangeLoop, targetText });
+    }
+    return formatScoreTargetLine({
+      kind: ScoreTargetLineKind.Range,
+      targetText,
+      startBar: summary.rangeStartBar ?? 1,
+      endBar: summary.rangeEndBar ?? 1,
+    });
+  }
+  return formatScoreTargetLine({ kind: ScoreTargetLineKind.Normal, targetText, groupNumber: summary.groupNumber });
 }
 
 export interface BuildHintCardParams {
@@ -121,6 +143,7 @@ export interface BuildHintCardParams {
   readonly requiredNoteIds: ReadonlySet<number>;
   readonly heldTargetPitches: ReadonlySet<number>;
   readonly hasAutoNotes: boolean;
+  readonly isRangeMode?: boolean;
 }
 
 export function buildHintCard(params: BuildHintCardParams): ScreenHintCard | null {
@@ -142,12 +165,14 @@ export function buildHintCard(params: BuildHintCardParams): ScreenHintCard | nul
   if (params.overlap && params.externalCard === null && !params.hasWrongPitches) {
     return OVERLAP_HINT_CARD;
   }
-  if (params.fallbackCard?.title === "等待模式" && params.isWaitPlaying) {
+  const isWaitCard = params.fallbackCard?.title === "等待模式" || params.fallbackCard?.title === "区间练习";
+  if (isWaitCard && params.isWaitPlaying) {
     const userNotes = params.groupNotes.filter((n) => params.requiredNoteIds.has(n.id));
     const hit = userNotes.filter((n) => params.heldTargetPitches.has(n.pitch));
     const remaining = userNotes.filter((n) => !params.heldTargetPitches.has(n.pitch));
+    const isRange = params.isRangeMode === true;
     return {
-      title: "等待模式",
+      title: isRange ? "区间练习" : "等待模式",
       lines: [
         remaining.length === 0
           ? "用户目标已全部按对，即将前进"
@@ -156,7 +181,9 @@ export function buildHintCard(params: BuildHintCardParams): ScreenHintCard | nul
             : `已按对 ${hit.map((n) => midiToNoteName(n.pitch)).join("、")}，还差 ${remaining.map((n) => midiToNoteName(n.pitch)).join("、")}`,
         params.hasAutoNotes
           ? "青色「自动」标记音由系统完成，只需按对剩余琥珀色目标键"
-          : "按对全部用户目标音后曲谱才前进，按错正常发声不前进",
+          : isRange
+            ? "按对全部目标音才前进，弹完最后一组自动回到区间起点"
+            : "按对全部用户目标音后曲谱才前进，按错正常发声不前进",
       ],
       tone: "info",
     };
@@ -207,6 +234,9 @@ export interface BuildBarHintsParams {
 
 export function buildBarHints(params: BuildBarHintsParams): { full: string; short: string } {
   const { appState } = params;
+  if (appState.phase === AppPhase.ScoreCountdown) {
+    return { full: "倒计时 3 秒：曲谱不推进，点「暂停」或按 Escape 取消", short: "倒计时中" };
+  }
   const full = appState.replayActive
     ? "回放中：曲谱与演奏控件已锁定，停止回放后恢复"
     : appState.recordingActive
@@ -217,15 +247,23 @@ export function buildBarHints(params: BuildBarHintsParams): { full: string; shor
           ? "按错了：曲谱不前进，请按目标音"
           : !appState.scoreLoaded
             ? "还没有曲谱：点「更换曲谱」导入文件或选内置示例"
-            : params.transposeOn && params.sessionStatus === ScoreTransportStatus.Playing
-              ? "自动升降调开启：按目标音高调整左右手有效映射"
-              : params.sessionMode === FollowMode.Wait
-                ? "等待模式：按对全部目标音，曲谱才前进"
-                : params.sessionStatus === ScoreTransportStatus.Playing
-                  ? "自由跟弹：按提示演奏，曲谱不会等待"
-                  : params.sessionStatus === ScoreTransportStatus.Paused
-                    ? "已暂停：曲谱停在当前进度，点「继续」接着演奏"
-                    : "已加载曲谱：点「开始」开始跟弹，或直接弹奏键盘";
+            : params.sessionMode === FollowMode.Auto
+              ? params.sessionStatus === ScoreTransportStatus.Playing
+                ? "自动演奏：系统按曲谱原音高自动发声，你可以随时加花"
+                : params.sessionStatus === ScoreTransportStatus.Paused
+                  ? "已暂停：曲谱停在当前进度，点「继续」接着播放"
+                  : "自动演奏：点「播放」由系统按曲谱原音高自动演奏"
+              : params.sessionMode === FollowMode.Range
+                ? "区间练习：只判定所选小节的目标组，弹完最后一组回到起点"
+                : params.transposeOn && params.sessionStatus === ScoreTransportStatus.Playing
+                  ? "自动升降调开启：按目标音高调整左右手有效映射"
+                  : params.sessionMode === FollowMode.Wait
+                    ? "等待模式：按对全部目标音，曲谱才前进"
+                    : params.sessionStatus === ScoreTransportStatus.Playing
+                      ? "自由跟弹：按提示演奏，曲谱不会等待"
+                      : params.sessionStatus === ScoreTransportStatus.Paused
+                        ? "已暂停：曲谱停在当前进度，点「继续」接着演奏"
+                        : "曲谱已载入：点「播放」开始，载入完成后不会自动播放";
   const short = appState.replayActive
     ? "回放中 · 控件锁定"
     : appState.recordingActive
@@ -236,12 +274,16 @@ export function buildBarHints(params: BuildBarHintsParams): { full: string; shor
           ? "按错不前进"
           : !appState.scoreLoaded
             ? "未加载曲谱"
-            : params.transposeOn && params.sessionStatus === ScoreTransportStatus.Playing
-              ? "自动升降调 开启"
-              : params.sessionMode === FollowMode.Wait
-                ? "等待目标音"
-                : params.sessionStatus === ScoreTransportStatus.Playing
-                  ? "自由跟弹中"
-                  : "曲谱未在播放";
+            : params.sessionMode === FollowMode.Auto
+              ? "自动演奏中"
+              : params.sessionMode === FollowMode.Range
+                ? "区间练习"
+                : params.transposeOn && params.sessionStatus === ScoreTransportStatus.Playing
+                  ? "自动升降调 开启"
+                  : params.sessionMode === FollowMode.Wait
+                    ? "等待目标音"
+                    : params.sessionStatus === ScoreTransportStatus.Playing
+                      ? "自由跟弹中"
+                      : "已载入 · 点播放";
   return { full, short };
 }

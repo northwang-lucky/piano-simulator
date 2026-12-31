@@ -156,24 +156,25 @@ export function LibraryPanel(props: LibraryPanelProps) {
         </>
       )}
     >
-      {records.length === 0 ? (
-        <div className="panel-row library-empty-zone">
-          <div className="library-empty-icon"><Icon name="list" size={22} color="var(--ink-silk)" /></div>
-          <div className="library-empty-title">暂无录音</div>
-          <div className="library-empty-sub">录制结束后在这里保存，就能随时回放和导出。</div>
-          <div className="library-empty-capacity" data-library-usage="empty">{usageLineText(usage)}</div>
-        </div>
-      ) : (
-        <div style={{ position: "relative", width: "100%", height: contentHeight }} data-library-page={page}>
-          {noticeText !== null && (
-            <div
-              className={`library-busy-notice ${busyNotice !== null ? "is-busy" : ""}`}
-              style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 40 }}
-              data-busy-notice={busyNotice !== null ? "true" : "false"}
-            >
-              <span className="library-busy-text" title={noticeText}>{noticeText}</span>
-            </div>
-          )}
+      <div style={{ position: "relative", width: "100%" }}>
+        {noticeText !== null && (
+          <div
+            className={`library-busy-notice ${busyNotice !== null ? "is-busy" : ""}`}
+            style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 40, zIndex: 2 }}
+            data-busy-notice={busyNotice !== null ? "true" : "false"}
+          >
+            <span className="library-busy-text" title={noticeText}>{noticeText}</span>
+          </div>
+        )}
+        {records.length === 0 ? (
+          <div className="panel-row library-empty-zone" style={{ marginTop: hasNotice ? 48 : 0 }}>
+            <div className="library-empty-icon"><Icon name="list" size={22} color="var(--ink-silk)" /></div>
+            <div className="library-empty-title">暂无录音</div>
+            <div className="library-empty-sub">录制结束后在这里保存，就能随时回放和导出。</div>
+            <div className="library-empty-capacity" data-library-usage="empty">{usageLineText(usage)}</div>
+          </div>
+        ) : (
+          <div style={{ position: "relative", width: "100%", height: contentHeight }} data-library-page={page}>
 
           {pageRows.map((rec, index) => {
             const broken = !isMetadataUsableByVersion(rec) || extraUnusableIds.has(rec.id);
@@ -249,8 +250,9 @@ export function LibraryPanel(props: LibraryPanelProps) {
               <MiniButton label="下一页" width={88} height={PAGE_BAR_HEIGHT} disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} />
             </div>
           </div>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       {menuAnchor !== null && (
         <div

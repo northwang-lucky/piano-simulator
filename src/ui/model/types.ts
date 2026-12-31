@@ -12,6 +12,32 @@ export enum ModalKind {
   Assist = "assist",
   Mapping = "mapping",
   Library = "library",
+  RangePractice = "rangePractice",
+}
+
+/** 区间练习起止小节草稿（1 起始的小节号）。 */
+export interface RangePracticeDraft {
+  readonly startBar: number;
+  readonly endBar: number;
+}
+
+/** 进行中的区间练习配置：起止小节、从 1 开始的轮次与「刚回到起点」提示标记。 */
+export interface RangePracticeConfigState {
+  readonly startBar: number;
+  readonly endBar: number;
+  readonly round: number;
+  readonly loopFeedback: boolean;
+}
+
+/** 区间练习合法范围展示状态：下拉框始终展示收敛后的合法值，只用普通或琥珀说明，不用错误描边。 */
+export interface RangePracticeRangeView {
+  readonly startBar: number;
+  readonly endBar: number;
+  readonly maxBar: number;
+  readonly targetCount: number;
+  readonly canStart: boolean;
+  readonly clampNotice: string | null;
+  readonly emptyNotice: string | null;
 }
 
 export type HintTone = "info" | "warn" | "record";

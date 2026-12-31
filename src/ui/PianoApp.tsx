@@ -4,7 +4,7 @@ import {
   Hand, SustainMode, getEffectiveWindow, midiToNoteName,
 } from "../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../core/index.ts";
-import { FollowMode, ScoreTransportStatus } from "../app/index.ts";
+import { AppPhase, FollowMode, ScoreTransportStatus, isWaitDrivenMode } from "../app/index.ts";
 import { loadMappingPreferences, saveMappingPreferences } from "../storage/index.ts";
 import type { AssistConfig, ScoreInputOptions } from "../app/index.ts";
 import { useWindowSize } from "./hooks/use-window-size.ts";
@@ -35,6 +35,7 @@ import { SplitPointPanel } from "./panels/SplitPointPanel.tsx";
 import { RemoveScorePanel } from "./panels/RemoveScorePanel.tsx";
 import { ParseErrorPanel } from "./panels/ParseErrorPanel.tsx";
 import { AssistPanel } from "./panels/AssistPanel.tsx";
+import { RangePracticePanel } from "./panels/RangePracticePanel.tsx";
 import { MappingPanel } from "./panels/MappingPanel.tsx";
 import { WindowTooSmallScreen } from "./screens/WindowTooSmallScreen.tsx";
 import { AudioBlockedScreen } from "./screens/AudioBlockedScreen.tsx";
@@ -161,6 +162,7 @@ export function PianoApp() {
     dbCtl,
     releaseLive: () => liveBridgeRef.current.releaseAll(),
     closeLibrary: () => score.closeModal(),
+    cancelScoreCountdown: score.cancelCountdown,
   });
 
   const library = useRecordLibrary({
@@ -211,6 +213,20 @@ export function PianoApp() {
     openLibraryBridgeRef.current = library.openLibrary;
   }, [library.openLibrary]);
 
+  // Escape 只在 ScoreCountdown 阶段以捕获阶段监听：拦截后续处理，只调用 cancelCountdown，不触发普通暂停或弹窗开关。
+  useEffect(() => {
+    const handleEscapeCapture = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || appStateRef.current.phase !== AppPhase.ScoreCountdown) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      score.cancelCountdown();
+    };
+    window.addEventListener("keydown", handleEscapeCapture, true);
+    return () => window.removeEventListener("keydown", handleEscapeCapture, true);
+  }, [score.cancelCountdown]);
+
   // 失焦提示条（设计 A-15）：回放中不弹提示条，避免压盖回放控制。
   useEffect(() => {
     if (live.blurNoticeAt === 0) {
@@ -254,15 +270,16 @@ export function PianoApp() {
     wrongPitches: score.wrongPitches,
   }), [replayActiveView, replay.pressedPitches, assist.userTargetPitches, assist.autoMarkerPitches, score.session.status, score.session.mode, live.livePitches, score.wrongPitches]);
 
-  const currentGroupNotes = score.groups[score.session.targetIndex]?.notes ?? [];
+  const currentGroupNotes = score.activeGroups[score.session.targetIndex]?.notes ?? [];
   const targetLine = useMemo(() => buildTargetLine({
     replayActive: score.appState.replayActive,
     scoreLoaded: score.loadedScore !== null,
-    fallback: score.summary.targetLine,
+    summary: score.summary,
+    mode: score.session.mode,
     groupNotes: currentGroupNotes,
     autoNotes: assist.plan.autoNotes,
     requiredNoteIds: assist.requiredNoteIds,
-  }), [score.appState.replayActive, score.loadedScore, score.summary.targetLine, currentGroupNotes, assist.plan.autoNotes, assist.requiredNoteIds]);
+  }), [score.appState.replayActive, score.loadedScore, score.summary, score.session.mode, currentGroupNotes, assist.plan.autoNotes, assist.requiredNoteIds]);
 
   const hintCard = useMemo(() => buildHintCard({
     replayStatusLabel: replayActiveView?.statusLabel ?? null,
@@ -273,13 +290,14 @@ export function PianoApp() {
     hasWrongPitches: score.wrongPitches.size > 0,
     fallbackCard: score.summary.hintCard,
     isWaitPlaying: score.session.status === ScoreTransportStatus.Playing
-      && score.appState.followMode === FollowMode.Wait
+      && isWaitDrivenMode(score.appState.followMode)
       && score.loadedScore !== null,
     groupNotes: currentGroupNotes,
     requiredNoteIds: assist.requiredNoteIds,
     heldTargetPitches: score.heldTargetPitches,
     hasAutoNotes: assist.plan.autoNotes.length > 0,
-  }), [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches.size, score.summary.hintCard, score.session.status, score.appState.followMode, score.loadedScore, currentGroupNotes, assist.requiredNoteIds, score.heldTargetPitches, assist.plan.autoNotes.length]);
+    isRangeMode: score.session.mode === FollowMode.Range,
+  }), [replayActiveView, replay.positionSeconds, overlap, score.externalCard, score.wrongPitches.size, score.summary.hintCard, score.session.status, score.appState.followMode, score.loadedScore, currentGroupNotes, assist.requiredNoteIds, score.heldTargetPitches, assist.plan.autoNotes.length, score.session.mode]);
 
   const statusItems = useMemo(() => buildStatusItems({
     inReplay: replayActiveView !== null,
@@ -341,6 +359,8 @@ export function PianoApp() {
       data-compensated-count={String(assist.compensatedPitches.size)}
       data-score-pedal={String(assist.scorePedalActive)}
       data-effective-sustain={String(assist.indicators.effectiveSustain)}
+      data-countdown-digit={score.countdownDigit === null ? "" : String(score.countdownDigit)}
+      data-range-round={score.rangeConfig === null ? "" : String(score.rangeConfig.round)}
     >
       <ScoreScreen
         layout={layout}
@@ -360,6 +380,9 @@ export function PianoApp() {
               ? "点击琴键或按电脑键即可开启声音"
               : null}
         playback={replay.screenView}
+        countdownDigit={score.countdownDigit}
+        countdownHint={score.countdownHint}
+        roundLine={score.summary.roundLine}
       />
 
       <ControlBars
@@ -390,6 +413,7 @@ export function PianoApp() {
         onPause={score.pauseScore}
         onRestart={score.restartScore}
         onSetFollowMode={score.setFollowMode}
+        onCancelCountdown={score.cancelCountdown}
       />
 
       <PianoKeyboard
@@ -481,6 +505,21 @@ export function PianoApp() {
           onChange={setAssistSettings}
           onClose={score.closeModal}
           disabled={appState.replayActive}
+        />
+      )}
+
+      {score.modal === ModalKind.RangePractice && score.loadedScore !== null && (
+        <RangePracticePanel
+          groups={score.groups}
+          timeline={{
+            tempoMap: score.loadedScore.score.tempoMap,
+            timeSignatureMap: score.loadedScore.score.timeSignatureMap,
+          }}
+          scoreName={score.loadedScore.displayName}
+          initialStartBar={score.rangeConfig?.startBar}
+          initialEndBar={score.rangeConfig?.endBar}
+          onCancel={score.closeModal}
+          onConfirm={score.confirmRangePractice}
         />
       )}
 
