@@ -8,7 +8,7 @@
 - 第 2–9 节保留首版技术方案与评审记录。与当前状态或本批规则冲突时，以第 1 节和第 10 节为准。
 - 技术调研：`docs/piano-simulator/research/technical-foundation.md`。
 - r21 PLAN 已通过评审并完成验收，用户已确认 PRD、PLAN 与 r21 设计。
-- 力度批次当前只做阶段一 UI 与文档草稿，待用户确认后再做针对性评审和实现。`src/` 与 `tests/` 尚未修改。
+- 力度批次已完成实现和独立验收，最终 47 项全部通过。`src/`、`tests/` 与文档提交见实现清单。
 - r21 历史证据引用仅作记录。本批新证据一律写仓库外 `/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`，不得重建仓库内 verification 目录。
 
 ## 2. 技术选型与依赖前置条件
@@ -448,11 +448,11 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 不执行 `git push`、`git reset --hard` 或历史覆盖。
 
 
-## 11. 力度体系与画面精简实施增量（阶段一草稿）
+## 11. 力度体系与画面精简实施增量（最终实施版）
 
 ### 11.1 阶段边界与角色所有权
 
-- 当前只完成 UI 预览和本文档。用户确认 UI 后，先做针对性增量评审，再修改实现。
+- 本批 UI 与最终规格已获用户确认，实现和独立验收已完成，最终 47 项全部通过。
 - 开发角色负责 `src/core`、`src/input`、`src/app`、必要的 `src/storage` 和 `tests/unit`。
 - 前端开发只修改 `src/ui`。共享输入签名在并行前由主会话固定，避免同时改输入层。
 - 本批不新增依赖，不改变全局增益与采样阈值，不修改自动黑键和自动代弹力度。

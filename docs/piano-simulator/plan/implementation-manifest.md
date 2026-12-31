@@ -183,3 +183,20 @@
 - 录音复审：首条自动 NoteOn 14、手动 2；第二条自动 8。WAV/MP3 均可解码，自动声部从 0 秒开始。
 - 结果：`docs/piano-simulator/verification/case-result.md` 第 14 章；复审证据：`docs/piano-simulator/verification/r21/review/`。
 - 遗留边界：UI 增量覆盖率偏低；未执行 Safari、Firefox、手机和平板验收。
+
+## 14. r22 力度体系与画面精简
+
+- 实现：自动演奏力度下限 80、键盘三档 60/80/115、鼠标落点 50–115、自动按键力度三级取音与 80 兜底。
+- 画面：辅助面板第 5 行、三种模式 Playing 与 Range Stopped 无模式提示卡、倒计时删除“即将开始”、底部只保留手动踏板与延音保持两项。
+- 本地提交：
+  - `4412d4a9a84b009fcb7722888428c6a807010e02`：设计、PRD 与 PLAN。
+  - `9a9c081ab5d6a760b64278ec18333e4ad2275ddd`：力度核心与输入接口。
+  - `400918fa3112c1a97ad02f90c798b9ed3bdf40a2`：力度 UI 与画面精简。
+  - `29119fb0afcb7056ca7fffd3cf4505586993e07a`：r22 验收清单。
+  - `6dd7640a604454601f51c37ab89c24a3ea696d0d`：指针捕获与倒计时失效修复。
+- 产品缺陷修复：setPointerCapture 异常不再阻断发声；倒计时失效可安全清理，旧请求不能取消新请求。
+- 测试：28 个文件、137 条用例通过。新增指针异常、倒计时 hook、底部状态项与提示卡测试。
+- 最终独立验收：47 项通过、0 失败、0 未覆盖。B-07 三场景补验均通过。
+- 证据目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。结果：`case-result.md`，补验：`rerun/`，真实截图：`visual/`。
+- 验收产物只保存在仓库外，仓库内未重建 `docs/piano-simulator/verification/`。
+- 未执行 Safari、Firefox、手机和平板验收；本批未实现下一批功能。

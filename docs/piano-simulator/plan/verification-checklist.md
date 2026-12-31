@@ -6,7 +6,7 @@
 - r21 结果报告：`docs/piano-simulator/verification/case-result.md`（历史记录）。
 - r22 结果报告：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/case-result.md`。
 - r22 证据根目录：`/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。所有日志、JSON、截图和音频分析一律写该仓库外目录。
-- 当前状态：r21 64 项已通过；r22 最终合并批次清单已新增，全部待执行。
+- 当前状态：r21 64 项已通过；r22 最终合并批次补验后 47 项全部通过。补验 HEAD 为 `6dd7640a604454601f51c37ab89c24a3ea696d0d`，完整单测 28 个文件、137 条用例通过。
 
 ## 1. Runner 与选择理由
 
@@ -498,63 +498,63 @@
 
 | ID | 对应条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| R22-U-01 | PRD 9.1、9.2；规格 1A | 自动力度常量与纯函数已实现 | `npm test -- tests/unit/auto-performance.test.ts tests/unit/assist-runtime.test.ts` | 自动声部低于 80 抬到 80，等于 80 保持 80，高于 80 保留；调度、引擎、录制使用同一最终力度 | 待记录 / `EV/unit/R22-U-01.log` | 待执行 |
-| R22-U-02 | PRD 9.1；规格 1A | 自动黑键与代弹测试可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 自动黑键、超范围代弹仍使用既有力度规则，不套用自动演奏下限 | 待记录 / `EV/unit/R22-U-02.log` | 待执行 |
-| R22-U-03 | PRD 9.3；规格 1B | Shift 状态与键盘输入测试可用 | `npm test -- tests/unit/input.test.ts` | 左 Shift 60、普通 80、右 Shift 115、双 Shift 60；音高不变 | 待记录 / `EV/unit/R22-U-03.log` | 待执行 |
-| R22-U-04 | PRD 9.3；规格 1B | voice 锁定与释放测试可用 | `npm test -- tests/unit/input.test.ts tests/unit/audio-engine.test.ts` | 力度在下键瞬间锁定；之后按/松 Shift 不改已发音力度；松 Shift 不释放音符 | 待记录 / `EV/unit/R22-U-04.log` | 待执行 |
-| R22-U-05 | PRD 9.3；规格 1B | 自定义映射样本可用 | `npm test -- tests/unit/input.test.ts tests/unit/mapping.test.ts` | 已绑定 Shift 的一侧按音符处理且力度 80；未绑定的一侧仍作力度修饰 | 待记录 / `EV/unit/R22-U-05.log` | 待执行 |
-| R22-U-06 | PRD 9.4；规格 1C | 指针矩形与多 pointerId 测试可用 | `npm test -- tests/unit/input.test.ts` | 顶部 50、底部 115、中间按比例；黑键按自身矩形；高度 0 回退 80；无 NaN | 待记录 / `EV/unit/R22-U-06.log` | 待执行 |
-| R22-U-07 | PRD 9.5；PLAN 11.6 | AssistConfig 与默认值测试可用 | `npm test -- tests/unit/assist-runtime.test.ts tests/unit/app-state.test.ts` | `autoKeyVelocity` 默认 false；旧配置缺字段回退 false；不扩展持久化范围 | 待记录 / `EV/unit/R22-U-07.log` | 待执行 |
-| R22-U-08 | PRD 9.5；规格需求点 2 | 当前目标组同音样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 开启后第 1 级优先取当前目标组同 pitch 谱面 velocity；同组多条取第一条 | 待记录 / `EV/unit/R22-U-08.log` | 待执行 |
-| R22-U-09 | PRD 9.5；规格需求点 2 | 重叠 timedNotes 与边界样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 第 2 级按 `start <= position + 1e-4`、`end > position + 1e-4` 筛选；重叠取 start 最大 | 待记录 / `EV/unit/R22-U-09.log` | 待执行 |
-| R22-U-10 | PRD 9.5；规格需求点 2 | 无曲谱、自由演奏、停止态样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 前两级未命中返回 80；未加载曲谱、无匹配和停止态边界均确定 | 待记录 / `EV/unit/R22-U-10.log` | 待执行 |
-| R22-U-11 | PRD 9.6；附录 B | 普通态与回放态状态项样本可用 | `npm test -- tests/unit/status-items.test.ts` | 普通与回放都只返回手动踏板、延音保持两项；文案、hint 和 on 映射正确 | 待记录 / `EV/unit/R22-U-11.log` | 待执行 |
-| R22-U-12 | PRD 9.7；附录 C | Auto/Range/Wait、wrongCard、externalCard 样本可用 | `npm test -- tests/unit/score-summary.test.ts` | 三模式 Playing 的 hintCard 为 null；Range 待播为 null；wrongCard、externalCard、infoLine、targetLine、roundLine 优先级正确 | 待记录 / `EV/unit/R22-U-12.log` | 待执行 |
-| R22-U-13 | PRD 9.8；PLAN 11.7 | 本批实现已集成 | `npm test` | 首版与 r21 关键回归全部通过，无新增失败用例 | 待记录 / `EV/unit/R22-U-13.log` | 待执行 |
+| R22-U-01 | PRD 9.1、9.2；规格 1A | 自动力度常量与纯函数已实现 | `npm test -- tests/unit/auto-performance.test.ts tests/unit/assist-runtime.test.ts` | 自动声部低于 80 抬到 80，等于 80 保持 80，高于 80 保留；调度、引擎、录制使用同一最终力度 | 0 / `EV/unit/R22-U-01.log` | 通过 |
+| R22-U-02 | PRD 9.1；规格 1A | 自动黑键与代弹测试可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 自动黑键、超范围代弹仍使用既有力度规则，不套用自动演奏下限 | 0 / `EV/unit/R22-U-02.log` | 通过 |
+| R22-U-03 | PRD 9.3；规格 1B | Shift 状态与键盘输入测试可用 | `npm test -- tests/unit/input.test.ts` | 左 Shift 60、普通 80、右 Shift 115、双 Shift 60；音高不变 | 0 / `EV/unit/R22-U-03.log` | 通过 |
+| R22-U-04 | PRD 9.3；规格 1B | voice 锁定与释放测试可用 | `npm test -- tests/unit/input.test.ts tests/unit/audio-engine.test.ts` | 力度在下键瞬间锁定；之后按/松 Shift 不改已发音力度；松 Shift 不释放音符 | 0 / `EV/unit/R22-U-04.log` | 通过 |
+| R22-U-05 | PRD 9.3；规格 1B | 自定义映射样本可用 | `npm test -- tests/unit/input.test.ts tests/unit/mapping.test.ts` | 已绑定 Shift 的一侧按音符处理且力度 80；未绑定的一侧仍作力度修饰 | 0 / `EV/unit/R22-U-05.log` | 通过 |
+| R22-U-06 | PRD 9.4；规格 1C | 指针矩形与多 pointerId 测试可用 | `npm test -- tests/unit/input.test.ts` | 顶部 50、底部 115、中间按比例；黑键按自身矩形；高度 0 回退 80；无 NaN | 0 / `EV/unit/R22-U-06.log` | 通过 |
+| R22-U-07 | PRD 9.5；PLAN 11.6 | AssistConfig 与默认值测试可用 | `npm test -- tests/unit/assist-runtime.test.ts tests/unit/app-state.test.ts` | `autoKeyVelocity` 默认 false；旧配置缺字段回退 false；不扩展持久化范围 | 0 / `EV/unit/R22-U-07.log` | 通过 |
+| R22-U-08 | PRD 9.5；规格需求点 2 | 当前目标组同音样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 开启后第 1 级优先取当前目标组同 pitch 谱面 velocity；同组多条取第一条 | 0 / `EV/unit/R22-U-08.log` | 通过 |
+| R22-U-09 | PRD 9.5；规格需求点 2 | 重叠 timedNotes 与边界样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 第 2 级按 `start <= position + 1e-4`、`end > position + 1e-4` 筛选；重叠取 start 最大 | 0 / `EV/unit/R22-U-09.log` | 通过 |
+| R22-U-10 | PRD 9.5；规格需求点 2 | 无曲谱、自由演奏、停止态样本可用 | `npm test -- tests/unit/assist-runtime.test.ts` | 前两级未命中返回 80；未加载曲谱、无匹配和停止态边界均确定 | 0 / `EV/unit/R22-U-10.log` | 通过 |
+| R22-U-11 | PRD 9.6；附录 B | 普通态与回放态状态项样本可用 | `npm test -- tests/unit/status-items.test.ts` | 普通与回放都只返回手动踏板、延音保持两项；文案、hint 和 on 映射正确 | 0 / `EV/rerun/unit/R22-U-11.log` | 通过 |
+| R22-U-12 | PRD 9.7；附录 C | Auto/Range/Wait、wrongCard、externalCard 样本可用 | `npm test -- tests/unit/score-summary.test.ts` | 三模式 Playing 的 hintCard 为 null；Range 待播为 null；wrongCard、externalCard、infoLine、targetLine、roundLine 优先级正确 | 0 / `EV/rerun/unit/R22-U-12.log` | 通过 |
+| R22-U-13 | PRD 9.8；PLAN 11.7 | 本批实现已集成 | `npm test` | 首版与 r21 关键回归全部通过，无新增失败用例 | 0 / `EV/unit/R22-U-13.log` | 通过 |
 
 ### 7.3 r22 浏览器与视觉检查项
 
 | ID | 对应条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| R22-B-01 | PLAN 11.7；本批边界 | 独立端口、CDP 与临时 profile 已准备 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-01 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 无 autoplay 绕过参数；真实点击恢复音频；不占用或终止 5199 | 待记录 / `EV/browser/R22-B-01.json` | 待执行 |
-| R22-B-02 | PRD 9.3 | 真实键盘与录音事件可读取 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-02 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 左 Shift、普通、右 Shift 分别记录 60、80、115；音高正确 | 待记录 / `EV/browser/R22-B-02.json`、`EV/audio/R22-B-02-events.json` | 待执行 |
-| R22-B-03 | PRD 9.3 | 可观察已发声音符力度 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-03 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 下键后改变 Shift 不改变该音符力度；松开 Shift 不释放音符 | 待记录 / `EV/browser/R22-B-03.json` | 待执行 |
-| R22-B-04 | PRD 9.3 | 自定义 Shift 绑定可配置 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-04 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 绑定侧 Shift 发声音高且力度 80；另一侧仍作修饰；映射面板有兼容提示 | 待记录 / `EV/browser/R22-B-04.json`、`EV/visual/R22-B-04.png` | 待执行 |
-| R22-B-05 | PRD 9.4 | 白键、黑键与多 pointerId 可操作 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-05 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 顶部 50、底部 115、中间按比例；黑键按自身高度；多 pointerId 力度独立 | 待记录 / `EV/browser/R22-B-05.json`、`EV/audio/R22-B-05-events.json` | 待执行 |
-| R22-B-06 | PRD 9.5；规格需求点 2 | 1440×900 与 1024×720 可切换 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-06 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 辅助面板第 5 行“自动按键力度”默认关闭；两种窗口下面板完整，完成按钮不裁切 | 待记录 / `EV/browser/R22-B-06.json`、`EV/visual/R22-B-06-1024.png`、`R22-B-06-1440.png` | 待执行 |
-| R22-B-07 | PRD 9.5 | 曲谱目标组、重叠音符和无匹配样本可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-07 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 开启后按目标组、时间窗、80 兜底取音；Shift 与鼠标落点不再叠加；自动声部不受影响 | 待记录 / `EV/browser/R22-B-07.json`、`EV/audio/R22-B-07-events.json` | 待执行 |
-| R22-B-08 | PRD 9.7；附录 C | Auto Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-08 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Auto Playing 无“自动演奏”模式卡；infoLine、targetLine、bar-hint 保留 | 待记录 / `EV/visual/R22-B-08-auto.png`、`EV/browser/R22-B-08.json` | 待执行 |
-| R22-B-09 | PRD 9.7；附录 C | Range Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-09 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Range Playing 无“区间练习”模式卡；目标行与轮数行保留 | 待记录 / `EV/visual/R22-B-09-range-playing.png` | 待执行 |
-| R22-B-10 | PRD 9.7；附录 C 最终补充 | Wait Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-10 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Wait Playing 无“等待模式”模式卡；目标行保留 | 待记录 / `EV/visual/R22-B-10-wait-playing.png` | 待执行 |
-| R22-B-11 | PRD 9.7；附录 C | Range 待播与循环回起点状态可达 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-11 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Range 待播和循环回起点均无模式卡；roundLine 与“回到区间起点”保留 | 待记录 / `EV/visual/R22-B-11-range-stopped.png`、`R22-B-11-range-loop.png` | 待执行 |
-| R22-B-12 | PRD 9.7；附录 C | Range 按错样本可触发 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-12 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 按错警告 wrongCard 仍显示；普通模式卡不顶替 | 待记录 / `EV/visual/R22-B-12-wrong.png`、`EV/browser/R22-B-12.json` | 待执行 |
-| R22-B-13 | PRD 9.7；附录 C | 区间进入第 2 轮 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-13 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | roundLine 精确显示“区间练习 · 第 2 轮”；循环无第二次倒计时 | 待记录 / `EV/browser/R22-B-13.json`、`EV/visual/R22-B-13-round.png` | 待执行 |
-| R22-B-14 | PRD 9.7；规格需求点 4 | 四种模式倒计时可触发 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-14 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 倒计时只有压暗层、光晕、圆盘、描边环和数字；无“即将开始”；Escape 与暂停取消正常 | 待记录 / `EV/visual/R22-B-14-countdown.png`、`EV/browser/R22-B-14.json` | 待执行 |
-| R22-B-15 | PRD 9.6；附录 B | 普通态可切踏板与延音 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-15 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 底部仅手动踏板、延音保持两项；普通 hint 为空格；其余辅助灯和文字全部消失 | 待记录 / `EV/visual/R22-B-15-normal.png`、`EV/browser/R22-B-15.json` | 待执行 |
-| R22-B-16 | PRD 9.6；附录 B | 含踏板事件的录音可回放 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-16 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 回放态底部仍仅两项；踏板 hint 为录音；延音随回放状态变化 | 待记录 / `EV/visual/R22-B-16-replay.png`、`EV/browser/R22-B-16.json` | 待执行 |
-| R22-B-17 | PRD 9.2、9.3、9.8；规格阶段二 | `/Users/bytedance/Downloads/菊次郎的夏天.mid` 可只读导入 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-17 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 自动演奏录制事件 velocity 全部 ≥80；普通手弹为 80；自动与手动事件可区分 | 待记录 / `EV/audio/R22-B-17-kikujiro-events.json`、`EV/browser/R22-B-17.json` | 待执行 |
-| R22-B-18 | PRD 9.2、9.8 | R22-B-17 录音已保存 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-18 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 重新导出 WAV/MP3，文件大小、格式、时长和关键能量区间正确，自动声部有声 | 待记录 / `EV/audio/R22-B-18-wav-ffprobe.json`、`R22-B-18-mp3-ffprobe.json`、`R22-B-18-analysis.json` | 待执行 |
-| R22-B-19 | PRD 8.3、9.8 | 内置小步舞曲可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-19 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 3/4 拍小节号与 12 个可选小节正确；区间循环回归通过 | 待记录 / `EV/browser/R22-B-19.json` | 待执行 |
-| R22-B-20 | PRD 2.4、9.8 | 内置卡农三声部可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-20 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 三轨选择、分配和载入不自动播放回归通过 | 待记录 / `EV/browser/R22-B-20.json` | 待执行 |
-| R22-B-21 | PRD 2.7、9.8 | 已保存录音与曲谱会话可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-21 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 曲谱播放、暂停、区间练习时回放仍互斥；停止归零后恢复 | 待记录 / `EV/browser/R22-B-21.json` | 待执行 |
-| R22-B-22 | PRD 8.3、9.8 | 区间 1–4 小节可完成一轮 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-22 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 第 2 轮无倒计时、非空闲、roundLine 正确；切出归零 | 待记录 / `EV/browser/R22-B-22.json` | 待执行 |
+| R22-B-01 | PLAN 11.7；本批边界 | 独立端口、CDP 与临时 profile 已准备 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-01 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 无 autoplay 绕过参数；真实点击恢复音频；不占用或终止 5199 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-02 | PRD 9.3 | 真实键盘与录音事件可读取 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-02 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 左 Shift、普通、右 Shift 分别记录 60、80、115；音高正确 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-03 | PRD 9.3 | 可观察已发声音符力度 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-03 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 下键后改变 Shift 不改变该音符力度；松开 Shift 不释放音符 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-04 | PRD 9.3 | 自定义 Shift 绑定可配置 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-04 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 绑定侧 Shift 发声音高且力度 80；另一侧仍作修饰；映射面板有兼容提示 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-05 | PRD 9.4 | 白键、黑键与多 pointerId 可操作 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-05 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 顶部 50、底部 115、中间按比例；黑键按自身高度；多 pointerId 力度独立 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-06 | PRD 9.5；规格需求点 2 | 1440×900 与 1024×720 可切换 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-06 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 辅助面板第 5 行“自动按键力度”默认关闭；两种窗口下面板完整，完成按钮不裁切 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-07 | PRD 9.5 | 曲谱目标组、重叠音符和无匹配样本可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-07 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 开启后按目标组、时间窗、80 兜底取音；Shift 与鼠标落点不再叠加；自动声部不受影响 | 补验通过 / `EV/rerun/b07/a/events.json`、`EV/rerun/b07/b/events.json`、`EV/rerun/b07/c/events.json` | 通过 |
+| R22-B-08 | PRD 9.7；附录 C | Auto Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-08 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Auto Playing 无“自动演奏”模式卡；infoLine、targetLine、bar-hint 保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-09 | PRD 9.7；附录 C | Range Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-09 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Range Playing 无“区间练习”模式卡；目标行与轮数行保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-10 | PRD 9.7；附录 C 最终补充 | Wait Playing 状态可截图 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-10 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Wait Playing 无“等待模式”模式卡；目标行保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-11 | PRD 9.7；附录 C | Range 待播与循环回起点状态可达 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-11 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | Range 待播和循环回起点均无模式卡；roundLine 与“回到区间起点”保留 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-12 | PRD 9.7；附录 C | Range 按错样本可触发 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-12 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 按错警告 wrongCard 仍显示；普通模式卡不顶替 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-13 | PRD 9.7；附录 C | 区间进入第 2 轮 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-13 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | roundLine 精确显示“区间练习 · 第 2 轮”；循环无第二次倒计时 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-14 | PRD 9.7；规格需求点 4 | 四种模式倒计时可触发 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-14 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 倒计时只有压暗层、光晕、圆盘、描边环和数字；无“即将开始”；Escape 与暂停取消正常 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-15 | PRD 9.6；附录 B | 普通态可切踏板与延音 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-15 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 底部仅手动踏板、延音保持两项；普通 hint 为空格；其余辅助灯和文字全部消失 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-16 | PRD 9.6；附录 B | 含踏板事件的录音可回放 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-16 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 回放态底部仍仅两项；踏板 hint 为录音；延音随回放状态变化 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-17 | PRD 9.2、9.3、9.8；规格阶段二 | `/Users/bytedance/Downloads/菊次郎的夏天.mid` 可只读导入 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-17 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 自动演奏录制事件 velocity 全部 ≥80；普通手弹为 80；自动与手动事件可区分 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-18 | PRD 9.2、9.8 | R22-B-17 录音已保存 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-18 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 重新导出 WAV/MP3，文件大小、格式、时长和关键能量区间正确，自动声部有声 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-19 | PRD 8.3、9.8 | 内置小步舞曲可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-19 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 3/4 拍小节号与 12 个可选小节正确；区间循环回归通过 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-20 | PRD 2.4、9.8 | 内置卡农三声部可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-20 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 三轨选择、分配和载入不自动播放回归通过 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-21 | PRD 2.7、9.8 | 已保存录音与曲谱会话可用 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-21 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 曲谱播放、暂停、区间练习时回放仍互斥；停止归零后恢复 | 复审通过 / `EV/browser-report-final.json` | 通过 |
+| R22-B-22 | PRD 8.3、9.8 | 区间 1–4 小节可完成一轮 | `node /tmp/piano-r22-final-browser.mjs --case R22-B-22 --port 5281 --cdp-port 5282 --profile /tmp/piano-r22-final-profile` | 第 2 轮无倒计时、非空闲、roundLine 正确；切出归零 | 复审通过 / `EV/browser-report-final.json` | 通过 |
 
 ### 7.4 r22 改动文件静态审查项
 
 | ID | 改动文件 | 对应条款 | 前置条件 | 操作/命令 | 预期结果 | 退出码/证据路径 | 当前状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R22-S-01 | `src/core/constants.ts`、`src/app/assist/assist-runtime.ts` | PRD 9.1、9.2 | 文件已实现 | 只读审查命名常量、自动下限和下游消费；`npm run typecheck` | 60/80/115/50/115/80 与 1e-4 使用命名常量；自动动作只有一个力度入口 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-02 | `src/app/assist/assist-runtime.ts` | PRD 9.2 | 文件已实现 | 只读审查 `buildAutoPerformanceActions`、`planAssistedTargets`、`scheduleAutoNotes` | Auto 分支统一 `max(velocity,80)`；自动黑键与代弹分支不变 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-03 | `src/input/keyboard.ts` | PRD 9.3 | 文件已实现 | 只读审查 Shift 状态、pressed 集合与回调参数 | Shift 不进音符集合；绑定兼容正确；回调使用对象参数 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-04 | `src/input/pointer.ts` | PRD 9.4 | 文件已实现 | 只读审查矩形比例、clamp、零高度与 pointerId | 顶部 50、底部 115；黑键独立矩形；零高度安全回退 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-05 | `src/ui/hooks/use-live-performance.ts` | PRD 9.3–9.5 | 文件已实现 | 只读审查 `startPitch`、voice 锁定、采样补发与录制链路 | 键盘和鼠标共用入口；实际力度一路一致；无旧 88 常量残留 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-06 | `src/app/assist/assist-runtime.ts`、`src/ui/model/types.ts`、`src/ui/PianoApp.tsx` | PRD 9.5 | 文件已实现 | 只读审查 `autoKeyVelocity` 默认值、三级纯函数与 UI 接线 | 默认 false；三级顺序正确；不新增持久化；自动声部不受影响 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-07 | `src/ui/panels/AssistPanel.tsx`、`src/ui/components/ControlBars.tsx`、`src/ui/panels/MappingPanel.tsx` | PRD 9.3、9.5 | 文件已实现 | 只读审查第五行、subtitle、高度、assistAny 与映射提示 | 第五行默认关闭；两种窗口不裁切；映射提示说明 Shift 兼容 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-08 | `src/ui/model/main-stage-view.ts`、`src/ui/components/AssistStatusBar.tsx` | PRD 9.6；附录 B | 文件已实现 | 只读审查普通与回放状态项 | 两分支各只返回两项；60px 与布局公式不变；无其他辅助灯残留 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-09 | `src/ui/model/score-summary.ts` | PRD 9.7；附录 C | 文件已实现 | 只读审查 Auto/Range/Wait Playing、Range Stopped 与优先级 | 模式卡统一 null；wrongCard、externalCard、roundLine、infoLine、targetLine 保留 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-10 | `src/ui/components/ScoreScreen.tsx`、`src/ui/hooks/use-score-countdown.ts`、`src/ui/PianoApp.tsx` | PRD 9.7；规格需求点 4 | 文件已实现 | 只读审查倒计时节点、props、常量与调用方 | `countdown-note` 与“即将开始”删除；死代码清理；data 属性与 aria-label 保留 | typecheck 待记录 / `EV/typecheck.log`；`EV/static-review.md` | 待执行 |
-| R22-S-11 | `tests/unit/*velocity*.test.ts`、`tests/unit/input.test.ts`、`tests/unit/assist-runtime.test.ts`、`tests/unit/score-summary.test.ts`、`tests/unit/status-items.test.ts` | PRD 9.8；PLAN 11.7 | 测试文件已实现 | 只读审查高价值覆盖；`npm test` | 覆盖三档、锁定、映射兼容、落点、三级取音、两项底栏和提示卡优先级 | 待记录 / `EV/unit-test.log`；`EV/static-review.md` | 待执行 |
-| R22-S-12 | `docs/piano-simulator/design/design.md`、`docs/piano-simulator/prd/prd.md`、`docs/piano-simulator/plan/plan.md`、`.gitignore` | 附录 B/C；证据边界 | 文档已同步 | 只读检查作废草稿、最终口径与仓库外路径 | 无方向 D/6 灯残留；底部两项与三模式无卡口径一致；verification 证据路径指向仓库外 | 只读审查无进程退出码 / `EV/static-review.md` | 待执行 |
+| R22-S-01 | `src/core/constants.ts`、`src/app/assist/assist-runtime.ts` | PRD 9.1、9.2 | 文件已实现 | 只读审查命名常量、自动下限和下游消费；`npm run typecheck` | 60/80/115/50/115/80 与 1e-4 使用命名常量；自动动作只有一个力度入口 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-02 | `src/app/assist/assist-runtime.ts` | PRD 9.2 | 文件已实现 | 只读审查 `buildAutoPerformanceActions`、`planAssistedTargets`、`scheduleAutoNotes` | Auto 分支统一 `max(velocity,80)`；自动黑键与代弹分支不变 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-03 | `src/input/keyboard.ts` | PRD 9.3 | 文件已实现 | 只读审查 Shift 状态、pressed 集合与回调参数 | Shift 不进音符集合；绑定兼容正确；回调使用对象参数 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-04 | `src/input/pointer.ts` | PRD 9.4 | 文件已实现 | 只读审查矩形比例、clamp、零高度与 pointerId | 顶部 50、底部 115；黑键独立矩形；零高度安全回退 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-05 | `src/ui/hooks/use-live-performance.ts` | PRD 9.3–9.5 | 文件已实现 | 只读审查 `startPitch`、voice 锁定、采样补发与录制链路 | 键盘和鼠标共用入口；实际力度一路一致；无旧 88 常量残留 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-06 | `src/app/assist/assist-runtime.ts`、`src/ui/model/types.ts`、`src/ui/PianoApp.tsx` | PRD 9.5 | 文件已实现 | 只读审查 `autoKeyVelocity` 默认值、三级纯函数与 UI 接线 | 默认 false；三级顺序正确；不新增持久化；自动声部不受影响 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-07 | `src/ui/panels/AssistPanel.tsx`、`src/ui/components/ControlBars.tsx`、`src/ui/panels/MappingPanel.tsx` | PRD 9.3、9.5 | 文件已实现 | 只读审查第五行、subtitle、高度、assistAny 与映射提示 | 第五行默认关闭；两种窗口不裁切；映射提示说明 Shift 兼容 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-08 | `src/ui/model/main-stage-view.ts`、`src/ui/components/AssistStatusBar.tsx` | PRD 9.6；附录 B | 文件已实现 | 只读审查普通与回放状态项 | 两分支各只返回两项；60px 与布局公式不变；无其他辅助灯残留 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-09 | `src/ui/model/score-summary.ts` | PRD 9.7；附录 C | 文件已实现 | 只读审查 Auto/Range/Wait Playing、Range Stopped 与优先级 | 模式卡统一 null；wrongCard、externalCard、roundLine、infoLine、targetLine 保留 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-10 | `src/ui/components/ScoreScreen.tsx`、`src/ui/hooks/use-score-countdown.ts`、`src/ui/PianoApp.tsx` | PRD 9.7；规格需求点 4 | 文件已实现 | 只读审查倒计时节点、props、常量与调用方 | `countdown-note` 与“即将开始”删除；死代码清理；data 属性与 aria-label 保留 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
+| R22-S-11 | `tests/unit/*velocity*.test.ts`、`tests/unit/input.test.ts`、`tests/unit/assist-runtime.test.ts`、`tests/unit/score-summary.test.ts`、`tests/unit/status-items.test.ts` | PRD 9.8；PLAN 11.7 | 测试文件已实现 | 只读审查高价值覆盖；`npm test` | 覆盖三档、锁定、映射兼容、落点、三级取音、两项底栏和提示卡优先级 | 补验通过 / `EV/rerun/unit/full-test.log`；`EV/static-review.md` | 通过 |
+| R22-S-12 | `docs/piano-simulator/design/design.md`、`docs/piano-simulator/prd/prd.md`、`docs/piano-simulator/plan/plan.md`、`.gitignore` | 附录 B/C；证据边界 | 文档已同步 | 只读检查作废草稿、最终口径与仓库外路径 | 无方向 D/6 灯残留；底部两项与三模式无卡口径一致；verification 证据路径指向仓库外 | typecheck 0 / `EV/typecheck.log`；`EV/static-review.md` | 通过 |
 
 ### 7.5 执行顺序与统计
 
@@ -571,4 +571,8 @@
 - r22 改动文件静态审查项：12。
 - r22 新增合计：47。
 - 当前清单累计：413。
+- 最终实测：47 项通过、0 项失败、0 项未覆盖。
+- 补验提交：`6dd7640a604454601f51c37ab89c24a3ea696d0d`。
+- 补验内容：`R22-B-07`、`R22-U-11`、`R22-U-12`、`R22-S-11`。
+- 完整单测：28 个文件、137 条用例通过，覆盖原 128 条与新增 9 条。
 - 新增 ID 范围：`R22-U-01`–`R22-U-13`、`R22-B-01`–`R22-B-22`、`R22-S-01`–`R22-S-12`。
