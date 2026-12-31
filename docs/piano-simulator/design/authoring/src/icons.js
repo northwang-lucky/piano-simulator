@@ -126,6 +126,16 @@ function icon(parent, name, o) {
     // 移除曲谱：向上的三角形加底座，和导入导出同一套图形语言。
     vector(root, { name: "Icon/ejectTri", x: 0, y: 0, path: "M 7 0 L 14 8 L 0 8 Z", fill: ink });
     rect(root, { name: "Icon/ejectBase", x: 1, y: 11, w: 12, h: 2, fill: ink });
+  } else if (name === "autoPlay") {
+    // 自动演奏：音符加播放三角，表示系统按曲谱自动发声。
+    ellipse(root, { name: "Icon/autoPlayHead", x: 0, y: 8, w: 5, h: 4, fill: ink });
+    rect(root, { name: "Icon/autoPlayStem", x: 4, y: 1, w: 2, h: 9, fill: ink });
+    vector(root, { name: "Icon/autoPlayTri", x: 8, y: 2, path: "M 0 0 L 6 4.5 L 0 9 Z", fill: ink });
+  } else if (name === "rangeLoop") {
+    // 区间练习：两条竖线是小节区间边界，中间朝左的三角表示弹完回到起点。
+    rect(root, { name: "Icon/rangeLeft", x: 1, y: 1, w: 2, h: 12, fill: ink });
+    rect(root, { name: "Icon/rangeRight", x: 11, y: 1, w: 2, h: 12, fill: ink });
+    vector(root, { name: "Icon/rangeBack", x: 4, y: 3, path: "M 6 0 L 0 4 L 6 8 Z", fill: ink });
   }
   return root;
 }

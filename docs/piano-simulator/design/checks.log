@@ -1,28 +1,27 @@
-# ---- 修正辅助弹窗第四项说明文案 ----
-# 记录时间：2026-12-30 22:11:25
-# 改动：panel-assist.js 第四项 desc 改为「关闭时另一只手补位与满载兜底；开启后直接自动代弹。」
+# ---- 批次设计增量：第二排 8 按钮 + 分割线、自动演奏、区间练习、3 秒倒计时、播放文案 ----
+# 记录时间：2026-12-31 12:28:02
 
 $ bash authoring/build.sh
 eval exit=0
-frames: 76
+frames: 86
 
 $ openpencil info ui.fig --json
 exit=0
 {
   "pages": [
     {
-      "id": "285402626:1",
+      "id": "588493922:1",
       "name": "方向一 写实木质",
-      "nodes": 100563
+      "nodes": 114939
     }
   ],
-  "totalNodes": 100563,
+  "totalNodes": 114939,
   "types": {
-    "FRAME": 10849,
-    "RECTANGLE": 79424,
-    "TEXT": 6676,
-    "ELLIPSE": 3253,
-    "VECTOR": 361
+    "FRAME": 12712,
+    "RECTANGLE": 89758,
+    "TEXT": 7607,
+    "ELLIPSE": 4283,
+    "VECTOR": 579
   },
   "fonts": [
     "JetBrains Mono",
@@ -34,30 +33,148 @@ $ openpencil lint ui.fig --preset recommended --json > lint-report.json
 exit=0
 
 # lint 报告摘要（读取 lint-report.json）
-error=0 warning=0 info=26426（读取报告里的 errorCount / warningCount / infoCount）
-{'prefer-auto-layout': 10451, 'effect-style-required': 13404, 'pixel-perfect': 949, 'consistent-radius': 1622}
+error=0 warning=0 info=30697（读取报告里的 errorCount / warningCount / infoCount）
+{'prefer-auto-layout': 12288, 'effect-style-required': 15633, 'pixel-perfect': 1079, 'consistent-radius': 1697}
 
 # 构建结果摘要（读取 authoring/node-ids.json）
-画板 76 个，分区 13 个，小组 24 个
-引导线布通 105 条，未布通 0 条
-第四项 title=超范围自动代弹
-第四项 desc=关闭时另一只手补位与满载兜底；开启后直接自动代弹。
+画板 86 个，分区 14 个，小组 28 个
+引导线布通 121 条，未布通 0 条
 
-$ openpencil export ui.fig --node 285402626:94639 -f png -s 1 -o /tmp/piano-auxiliary-select.png
+# 受影响预览导出到 /tmp/piano-batch-ui/（不进仓库）
+$ openpencil export ui.fig --node 588493922:2321 -f png -s 1 -o /tmp/piano-batch-ui/A-01-1024x720 主界面.png
+exit=0
+$ openpencil export ui.fig --node 588493922:2 -f png -s 1 -o /tmp/piano-batch-ui/A-01-1440x900 主界面.png
+exit=0
+$ openpencil export ui.fig --node 588493922:7221 -f png -s 1 -o /tmp/piano-batch-ui/A-04-录制中.png
+exit=0
+$ openpencil export ui.fig --node 588493922:35384 -f png -s 1 -o /tmp/piano-batch-ui/A-59-载入完成待播放.png
+exit=0
+$ openpencil export ui.fig --node 588493922:36613 -f png -s 1 -o /tmp/piano-batch-ui/A-60-播放倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:37843 -f png -s 1 -o /tmp/piano-batch-ui/A-61-继续倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:39061 -f png -s 1 -o /tmp/piano-batch-ui/A-62-重新开始倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:40292 -f png -s 1 -o /tmp/piano-batch-ui/A-63-自动演奏中.png
+exit=0
+$ openpencil export ui.fig --node 588493922:41523 -f png -s 1 -o /tmp/piano-batch-ui/A-64-区间练习中.png
+exit=0
+$ openpencil export ui.fig --node 588493922:42753 -f png -s 1 -o /tmp/piano-batch-ui/A-65-区间练习回到起点.png
+exit=0
+$ openpencil export ui.fig --node 588493922:110576 -f png -s 1 -o /tmp/piano-batch-ui/A-66-区间练习设置-1024.png
+exit=0
+$ openpencil export ui.fig --node 588493922:111889 -f png -s 1 -o /tmp/piano-batch-ui/A-67-区间练习范围非法.png
 exit=0
 
-# 导出文件
--rw-r--r--@ 1 bytedance  wheel  216967 12月 30 22:11 /tmp/piano-auxiliary-select.png
-
-# 只读核对 A-55-1024 与 A-56 的第四项文案和选中值（eval，不带 -w/-o）
-$ openpencil eval ui.fig --stdin < /tmp/piano-verify-text.js --json
+# 只读量取第二排几何（eval，不带 -w/-o）
+$ openpencil eval ui.fig --stdin < /tmp/piano-bar2-measure.js --json
 exit=0
-旧表述「按曲谱时间代弹」在 A-55-1024 与 A-56 中出现次数：0
-$ openpencil eval ui.fig --stdin < /tmp/piano-verify-row.js --json
-exit=0
-A-55-辅助模式配置-1024：标题「超范围自动代弹」，说明「关闭时另一只手补位与满载兜底；开启后直接自动代弹。」宽 301，选中值「关闭」
-A-56-辅助模式全部开启：标题同上，说明同上宽 301，选中值「开启」
-说明从 x=16 起，右边缘 317；select 左边缘 372，间隔 55，不重叠
+A-01-1440x900 主界面（宽 1440，横梁二 y=530）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 x=384 w=72 h=66｜文字 录制 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=1112 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=1252 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→440，RangeChip/左手-manual→8
+A-01-1024x720 主界面（宽 1024，横梁二 y=401）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 x=384 w=72 h=66｜文字 录制 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=696 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=836 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→24，RangeChip/左手-manual→8
+A-04-录制中（宽 1440，横梁二 y=530）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 00:12 x=384 w=72 h=66｜文字 录制 00:12 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=1112 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=1252 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制 00:12→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→440，RangeChip/左手-manual→8
 
-# 仓库内 PNG 清单（应只有 1 张）
+# 导出文件清单
+total 4440
+drwxr-xr-x@  14 bytedance  wheel     448 12月 31 12:24 .
+drwxrwxrwt  455 root       wheel   14560 12月 31 12:29 ..
+-rw-r--r--@   1 bytedance  wheel  139301 12月 31 12:28 A-01-1024x720 主界面.png
+-rw-r--r--@   1 bytedance  wheel  166226 12月 31 12:28 A-01-1440x900 主界面.png
+-rw-r--r--@   1 bytedance  wheel  190009 12月 31 12:28 A-04-录制中.png
+-rw-r--r--@   1 bytedance  wheel  189331 12月 31 12:28 A-59-载入完成待播放.png
+-rw-r--r--@   1 bytedance  wheel  199669 12月 31 12:28 A-60-播放倒计时.png
+-rw-r--r--@   1 bytedance  wheel  191228 12月 31 12:29 A-61-继续倒计时.png
+-rw-r--r--@   1 bytedance  wheel  201881 12月 31 12:29 A-62-重新开始倒计时.png
+-rw-r--r--@   1 bytedance  wheel  206488 12月 31 12:29 A-63-自动演奏中.png
+-rw-r--r--@   1 bytedance  wheel  200062 12月 31 12:29 A-64-区间练习中.png
+-rw-r--r--@   1 bytedance  wheel  195433 12月 31 12:29 A-65-区间练习回到起点.png
+-rw-r--r--@   1 bytedance  wheel  159961 12月 31 12:29 A-66-区间练习设置-1024.png
+-rw-r--r--@   1 bytedance  wheel  206680 12月 31 12:29 A-67-区间练习范围非法.png
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
 ./docs/piano-simulator/design/previews/preview.png
+
+# 目视核对补记（2026-12-31，design.md 更新后）
+# 方法：读 /tmp/piano-batch-ui/ 的导出图，没有执行新的 OpenPencil 命令
+A-61-继续倒计时：圆盘数字 2，提示条「倒计时 3 秒：结束后从原进度继续」，左上「已暂停 · 00:18」，进度 00:18 → 符合预期
+A-62-重新开始倒计时：圆盘数字 1，提示条「倒计时 3 秒：结束后从曲谱开头重新开始」，进度回到 00:00 / 00:56 → 符合预期
+A-64-区间练习中：进度 0.05、时间 00:03 / 00:56，提示条写明只判定第 1–4 小节、弹完回到第 1 小节 → 符合预期
+A-65-区间练习回到起点：提示条「已回到第 1 小节 · 第 2 轮」，进度回到起点，没有倒计时叠层 → 符合预期
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r21）
+行数 509，章节 1 至 18，新增第 12 节「自动演奏、区间练习与开始倒计时」
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json
+
+# ---- A-67 定稿微调（用户已确认 r21，只改 A-67）----
+# 记录时间：2026-12-31 13:08
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 86
+
+$ openpencil eval ui.fig --stdin --json（只读检查 A-67 子树）
+exit=0
+SelectValue/start = 「第 8 小节」；SelectValue/end = 「第 8 小节」
+RangeClampNote = 「已自动调整结束小节为第 8 小节」，填充 #F5A623
+红色描边（#E5484D / #FF9A9A）节点 0 个；PanelRowEdge 节点 0 个
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，114938 个节点；FRAME 12712、RECTANGLE 89757、TEXT 7607、ELLIPSE 4283、VECTOR 579
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30696
+{'effect-style-required': 15633, 'prefer-auto-layout': 12288, 'consistent-radius': 1696, 'pixel-perfect': 1079}
+
+$ openpencil export ui.fig --node 1694350385:111889 -f png -s 1 -o /tmp/piano-batch-ui/A-67-区间练习范围非法.png
+exit=0
+✓ Exported /tmp/piano-batch-ui/A-67-区间练习范围非法.png (198.0 KB)
+
+# 目视核对补记（2026-12-31，A-67 重导后）
+# 方法：读 /tmp/piano-batch-ui/A-67-区间练习范围非法.png，没有执行新的 OpenPencil 命令
+A-67：起始小节与结束小节下拉框都显示「第 8 小节」；两行没有红色描边；提示行是琥珀色「已自动调整结束小节为第 8 小节」，N=8 与画板收敛值一致 → 符合预期
+底部辅助指示灯仍显示各开关配置（手动踏板 未踩下／自动升降调 关闭／延音模式 关闭／自动黑键 关闭／超范围自动代弹 关闭／延音未保持），没有置灰态 → 符合预期
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r21，新增 1.7 小节，同步第 4、12.3、12.5、15、16 节）
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json；没有全量导出，没有运行自定义设计检查

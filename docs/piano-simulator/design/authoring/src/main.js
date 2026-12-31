@@ -89,10 +89,12 @@ function mainState(o) {
     recordDisabled: false,
     playbackLock: false,
     scoreDisabled: false,
-    transport: { playPrimary: false, playDisabled: false, pauseDisabled: false, restartDisabled: false },
+    transport: { playPrimary: false, playDisabled: false, pauseDisabled: false, restartDisabled: false, playLabel: "继续" },
     card: null,
     hitLineColor: null,
     playback: null,
+    countdown: null,
+    countdownNote: null,
     leftOffset: 0,
     rightOffset: 0,
     leftAuto: false,
@@ -177,13 +179,13 @@ const MAIN_STATES = {
     modeLine: null,
     hint: "还没有曲谱：点「更换曲谱」导入文件或选内置示例",
     hintShort: "未加载曲谱",
-    transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true },
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true, playLabel: "播放" },
     card: {
       title: "还没有曲谱",
       lines: [
         "点「更换曲谱」导入 MIDI 或 MusicXML",
         "或者从内置示例里选一首开始",
-        "没有曲谱时，跟弹模式和继续、暂停、重新开始不可用",
+        "没有曲谱时，跟弹模式和播放、暂停、重新开始不可用",
         "键盘演奏、左右手音区、录制和录音记录仍然可用"
       ],
       tone: "info"
@@ -531,12 +533,169 @@ const MAIN_STATES = {
     card: { title: "自动黑键 未执行", lines: ["未加载曲谱，自动黑键不执行", "所有琴键保持正常手动演奏", "加载曲谱后目标黑键才由系统接管"], tone: "info" }
   }),
 
-  // 辅助模式弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
+  // 载入完成待播放：曲谱已载入但停在停止态，进度 0，当前目标是第 1 组，载入后不自动播放。
+  loaded: mainState({
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 第 1 组",
+    modeLine: "自由跟弹",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "曲谱已载入：点「播放」开始，载入完成后不会自动播放",
+    hintShort: "已载入 · 点播放",
+    transport: { playPrimary: true, playDisabled: false, pauseDisabled: true, restartDisabled: false, playLabel: "播放" },
+    card: { title: "曲谱已载入", lines: ["进度 00:00，当前目标是第 1 组", "点「播放」开始，载入完成后不会自动播放"], tone: "info" }
+  }),
+
+  // 播放倒计时：从停止态点「播放」，屏幕中央先倒数 3、2、1。倒计时期间曲谱不推进。
+  countdownPlay: mainState({
+    countdown: 3,
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 第 1 组",
+    modeLine: "自由跟弹",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "倒计时 3 秒：曲谱不推进，也不做目标判定",
+    hintShort: "倒计时 3",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "播放" }
+  }),
+
+  // 继续倒计时：从暂停态点「继续」，先倒数再从原进度恢复。
+  countdownResume: mainState({
+    countdown: 2,
+    keyStates: {},
+    notes: [
+      { midi: 69, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0.62, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.86, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 3 小节 · 96 BPM",
+    targetLine: "已暂停 · 00:18",
+    modeLine: "自由跟弹",
+    progress: 0.32,
+    timeText: "00:18 / 00:56",
+    hint: "倒计时 3 秒：结束后从原进度继续",
+    hintShort: "倒计时 2",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "继续" }
+  }),
+
+  // 重新开始倒计时：播放中点「重新开始」，回到开头并先倒数。
+  countdownRestart: mainState({
+    mode: "auto",
+    countdown: 1,
+    keyStates: { 60: "auto", 64: "auto", 67: "auto" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "auto" },
+      { midi: 64, ratio: 0, h: 40, state: "auto" },
+      { midi: 67, ratio: 0, h: 40, state: "auto" },
+      { midi: 72, ratio: 0.02, h: 12, state: "hit" },
+      { midi: 57, ratio: 0.3, h: 40, state: "auto" },
+      { midi: 62, ratio: 0.55, h: 40, state: "auto" },
+      { midi: 55, ratio: 0.78, h: 30, state: "auto" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
+    modeLine: "自动演奏",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "倒计时 3 秒：结束后从曲谱开头重新开始",
+    hintShort: "倒计时 1",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "继续" }
+  }),
+
+  // 自动演奏：系统按曲谱原音高和曲谱时间自动发声并高亮琴键，用户可以同时按键加花。
+  autoPlay: mainState({
+    mode: "auto",
+    keyStates: { 60: "auto", 64: "auto", 67: "auto", 72: "down" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "auto" },
+      { midi: 64, ratio: 0, h: 40, state: "auto" },
+      { midi: 67, ratio: 0, h: 40, state: "auto" },
+      { midi: 72, ratio: 0.02, h: 12, state: "hit" },
+      { midi: 57, ratio: 0.3, h: 40, state: "auto" },
+      { midi: 62, ratio: 0.55, h: 40, state: "auto" },
+      { midi: 55, ratio: 0.78, h: 30, state: "auto" }
+    ],
+    infoLine: "小步舞曲 · 第 3 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
+    modeLine: "自动演奏",
+    hint: "自动演奏：系统按曲谱原音高自动发声，你可以随时加花",
+    hintShort: "自动演奏中",
+    card: {
+      title: "自动演奏",
+      lines: ["系统按曲谱原音高和曲谱时间自动发声并高亮琴键", "音高不受左右手 12 键范围限制", "你可以同时按键加花，不影响曲谱进度和自动调度"],
+      tone: "info"
+    }
+  }),
+
+  // 区间练习：以等待模式为基础，只判定所选小节区间内的目标组。
+  rangePractice: mainState({
+    mode: "range",
+    keyStates: { 60: "correct", 64: "target", 67: "target" },
+    notes: WAIT_NOTES,
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 E4 G4 · 区间第 1–4 小节",
+    modeLine: "区间练习",
+    progress: 0.05,
+    timeText: "00:03 / 00:56",
+    hint: "区间练习：只判定第 1–4 小节的目标组，弹完回到第 1 小节",
+    hintShort: "区间练习 1–4 小节",
+    card: {
+      title: "区间练习 第 1–4 小节",
+      lines: ["只有弹对当前目标组全部用户目标音才推进", "按错正常发声，但不前进", "弹完区间最后一组自动回到起始小节，轮与轮之间不倒计时"],
+      tone: "info"
+    }
+  }),
+
+  // 区间练习回到起点：上一轮弹完区间最后一组，自动回到起始小节的目标起点。
+  rangeLoop: mainState({
+    mode: "range",
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM · 第 2 轮",
+    targetLine: "目标 C4 E4 G4 · 回到区间起点",
+    modeLine: "区间练习",
+    progress: 0.05,
+    timeText: "00:03 / 00:56",
+    hint: "区间练习：已回到第 1 小节，继续等待下一轮弹奏",
+    hintShort: "回到区间起点",
+    card: {
+      title: "已回到第 1 小节 · 第 2 轮",
+      lines: ["上一轮弹完区间最后一组", "自动回到起始小节的目标起点，继续等待弹奏", "循环不触发 3 秒倒计时"],
+      tone: "info"
+    }
+  }),
+
+  // 辅助功能弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
-    hintShort: "辅助模式 全部开启",
+    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
+    hintShort: "辅助功能 全部开启",
     leftAuto: true,
     rightAuto: true,
     assist: { transpose: true, sustain: "hold", black: true, outOfScope: true },

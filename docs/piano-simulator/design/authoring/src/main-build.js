@@ -38,6 +38,22 @@ function buildMain(page, name, w, h, stateName) {
     infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
     card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
   });
+  // 开始前的 3 秒倒计时：屏幕压暗，正中央显示大号数字 3、2、1。
+  // 倒计时期间曲谱时钟不推进、不做目标推进判定、不触发自动演奏发声；取消后不会误启动。
+  if (S.countdown) {
+    const midX = Math.round(M.keysW / 2);
+    const midY = Math.round(M.screenH / 2);
+    rect(screen, { name: "CountdownScrim", x: 0, y: 0, w: M.keysW, h: M.screenH, fill: solid("#000000", 0.58) });
+    ellipse(screen, { name: "CountdownGlow", x: midX - 110, y: midY - 110, w: 220, h: 220, fill: gradR([stop(0, "#FFB347", 0.45), stop(1, "#FFB347", 0)]) });
+    ellipse(screen, {
+      name: "CountdownPlate", x: midX - 74, y: midY - 74, w: 148, h: 148,
+      fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+      effects: [shadow("DROP_SHADOW", "#000000", 0.75, 0, 6, 14), shadow("INNER_SHADOW", "#000000", 0.35, 0, 2, 6)]
+    });
+    ring(screen, { name: "CountdownRing", x: midX - 82, y: midY - 82, w: 164, h: 164, stroke: solid("#F3DC9A", 0.9), strokeWeight: 2 });
+    text(screen, String(S.countdown), { x: midX - 74, middleY: midY, width: 148, align: "CENTER", size: 88, font: FONT.cjkBold, fill: solid(THEME_A.plateInk), name: "CountdownNumber" });
+    silk(screen, S.countdownNote || "即将开始", { x: midX - 120, y: midY + 82, width: 240, align: "CENTER", size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "CountdownNote" });
+  }
 
   const barX = M.side;
   const barW = M.keysW;
@@ -67,7 +83,8 @@ function buildMain(page, name, w, h, stateName) {
   const btnX = innerX + PLATE_W + 12;
   labeledButton(holder, { x: btnX, y: M.bar1Y + 8, label: "更换曲谱", icon: "score", theme: THEME_A, disabled: S.scoreDisabled });
   labeledButton(holder, { x: btnX + 72, y: M.bar1Y + 8, label: "移除曲谱", icon: "eject", theme: THEME_A, disabled: removeDisabled });
-  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
+  // 停止态写「播放」，暂停态和播放中写「继续」。文案由状态给出，画面不写死。
+  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: S.transport.playLabel || "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
   labeledButton(holder, { x: btnX + 216, y: M.bar1Y + 8, label: "暂停", icon: "pause", theme: THEME_A, disabled: S.transport.pauseDisabled });
   labeledButton(holder, { x: btnX + 288, y: M.bar1Y + 8, label: "重新开始", icon: "restart", theme: THEME_A, disabled: S.transport.restartDisabled });
   const timeX = barX + barW - 12 - 101;
@@ -95,23 +112,31 @@ function buildMain(page, name, w, h, stateName) {
     silk(holder, "曲谱控制已锁定", { x: railX, y: M.bar1Y + 52, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "ProgressLocked" });
   }
 
-  // 控制横梁二：跟弹模式、左右手音区、录制、辅助模式、录音记录、按键映射。
-  // 状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
+  // 控制横梁二：自动演奏、自由跟弹、等待模式、区间练习，一条竖向分割线，录制、录音记录、辅助功能、按键映射。
+  // 模式区与录制用分割线隔开；状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
   woodPanel(holder, { name: "ControlBar2", x: barX, y: M.bar2Y, w: barW, h: BAR_H, tones: ["#8A5528", "#72431E", "#54301A"], lines: 40, bands: 2, seed: 41, radius: 6, effects: [shadow("DROP_SHADOW", "#000000", 0.6, 0, 6, 10), shadow("INNER_SHADOW", "#000000", 0.4, 0, 2, 5)] });
   let cx = innerX;
+  // 自动演奏：系统按曲谱原音高自动发声，用户可以同时按键加花。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自动演奏", icon: "autoPlay", state: true, on: S.mode === "auto", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自由跟弹", icon: "note", state: true, on: S.mode === "free", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "等待模式", icon: "clock", state: true, on: S.mode === "wait", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
-  // 录制中按钮标签带计时，宽度随之加宽，后面的控件按实际宽度顺延。
-  const recW = S.recordTimer ? 104 : 72;
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: recW, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
-  cx += recW;
-  // 辅助模式入口紧挨录制按钮，统一管理自动升降调、延音模式和自动黑键。
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助模式", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
+  // 区间练习：点击打开起始与结束小节设置，确认后进入区间练习。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "区间练习", icon: "rangeLoop", state: true, on: S.mode === "range", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
+  // 竖向分割线：把模式区和录制隔开。占位 40，左右各 19 加 2 像素线宽。
+  rect(holder, { name: "Bar2Divider", x: cx + 19, y: M.bar2Y + 16, w: 2, h: 44, fill: gradV([stop(0, "#6E521C"), stop(0.5, "#F3DC9A"), stop(1, "#6E521C")]) });
+  cx += 40;
+  // 录制按钮固定 72 宽：计时写进标签，12 号字实测约 57 像素，放得下，不随计时加宽。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: 72, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
   cx += 72;
   // 录音记录入口：打开保存、回放与导出管理面板。
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "录音记录", icon: "list", theme: THEME_A });
+  cx += 72;
+  // 辅助功能入口：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助功能", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "按键映射", icon: "keyboard", theme: THEME_A, disabled: locked });
   cx += 72;

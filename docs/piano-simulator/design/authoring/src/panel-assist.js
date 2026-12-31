@@ -1,4 +1,4 @@
-// 辅助模式配置弹窗：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
+// 辅助功能配置弹窗：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
 // 四个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
 // 所有辅助功能默认关闭；Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。
 
@@ -31,7 +31,7 @@ function buildAssistPanel(page, name, w, h, variant) {
   const holder = buildMain(page, name, w, h, allOn ? "assistAllOn" : "free");
   const m = modalPanel(holder, {
     theme: THEME_A, frameW: w, frameH: h, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h,
-    title: "辅助模式",
+    title: "辅助功能",
     subtitle: "统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；默认全部关闭，手动操作不会改变选中项。"
   });
   const panel = m.panel;
