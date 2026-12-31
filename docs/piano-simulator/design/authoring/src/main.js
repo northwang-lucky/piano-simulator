@@ -94,12 +94,11 @@ function mainState(o) {
     hitLineColor: null,
     playback: null,
     countdown: null,
-    countdownNote: null,
     leftOffset: 0,
     rightOffset: 0,
     leftAuto: false,
     rightAuto: false,
-    assist: { transpose: false, sustain: "off", black: false, outOfScope: false },
+    assist: { transpose: false, sustain: "off", black: false, outOfScope: false, autoKeyVelocity: false },
     sustain: { mode: "off", active: false },
     manualPedal: false,
     sustainHeld: false,
@@ -107,15 +106,8 @@ function mainState(o) {
   }, o);
 }
 
-// 回放期间底部状态区显示录音事件里的踏板状态，辅助功能在回放期间不重新计算。
-const PLAYBACK_PEDAL = [
-  { label: "录音 手动踏板 已踩下", hint: "来自录音事件", on: true },
-  { label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
-  { label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
-  { label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
-  { label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
-  { label: "录音 延音保持中", on: true }
-];
+// 回放期间底部状态栏的两项跟录音事件里的踏板和延音状态。
+const PLAYBACK_STATUS = { manualPedal: true, sustainHeld: true };
 
 const PLAYBACK_LOCK_LINES = ["键盘和鼠标演奏已停用，曲谱与演奏控件已锁定", "停止回放后恢复"];
 
@@ -134,8 +126,8 @@ const MAIN_STATES = {
     targetLine: "目标 E4 G4",
     modeLine: "等待模式",
     hint: "等待模式：按对全部目标音，曲谱才前进",
-    hintShort: "等待目标音",
-    card: { title: "等待模式", lines: ["已按对 C4，还差 E4、G4", "按对全部目标音后曲谱才前进"], tone: "info" }
+    hintShort: "等待目标音"
+    // 等待模式演奏中不生成屏内提示卡：只保留左上信息行、目标行和第二排提示。
   }),
   wrong: mainState({
     mode: "wait",
@@ -206,7 +198,7 @@ const MAIN_STATES = {
     scoreDisabled: true,
     transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true },
     card: { title: "回放中", lines: ["录音：小步舞曲_20261229_223512"].concat(PLAYBACK_LOCK_LINES), tone: "info" },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackPaused: mainState({
     playback: {
@@ -227,7 +219,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "停在 00:12，点「续播」继续，琴键和踏板保持当前状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackSeeking: mainState({
     playback: {
@@ -249,7 +241,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "松开后重建目标位置的音符与踏板状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   blur: mainState({
     keyStates: {},
@@ -637,12 +629,8 @@ const MAIN_STATES = {
     targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
     modeLine: "自动演奏",
     hint: "自动演奏：系统按曲谱原音高自动发声，你可以随时加花",
-    hintShort: "自动演奏中",
-    card: {
-      title: "自动演奏",
-      lines: ["系统按曲谱原音高和曲谱时间自动发声并高亮琴键", "音高不受左右手 12 键范围限制", "你可以同时按键加花，不影响曲谱进度和自动调度"],
-      tone: "info"
-    }
+    hintShort: "自动演奏中"
+    // 自动演奏不生成屏内提示卡：只保留左上信息行、目标行和第二排提示，下落音符不被遮挡。
   }),
 
   // 区间练习：以等待模式为基础，只判定所选小节区间内的目标组。
@@ -656,12 +644,8 @@ const MAIN_STATES = {
     progress: 0.05,
     timeText: "00:03 / 00:56",
     hint: "区间练习：只判定第 1–4 小节的目标组，弹完回到第 1 小节",
-    hintShort: "区间练习 1–4 小节",
-    card: {
-      title: "区间练习 第 1–4 小节",
-      lines: ["只有弹对当前目标组全部用户目标音才推进", "按错正常发声，但不前进", "弹完区间最后一组自动回到起始小节，轮与轮之间不倒计时"],
-      tone: "info"
-    }
+    hintShort: "区间练习 1–4 小节"
+    // 区间练习演奏中不生成屏内提示卡：区间范围写在目标行，轮数与回到起点写在信息行。
   }),
 
   // 区间练习回到起点：上一轮弹完区间最后一组，自动回到起始小节的目标起点。
@@ -682,23 +666,19 @@ const MAIN_STATES = {
     progress: 0.05,
     timeText: "00:03 / 00:56",
     hint: "区间练习：已回到第 1 小节，继续等待下一轮弹奏",
-    hintShort: "回到区间起点",
-    card: {
-      title: "已回到第 1 小节 · 第 2 轮",
-      lines: ["上一轮弹完区间最后一组", "自动回到起始小节的目标起点，继续等待弹奏", "循环不触发 3 秒倒计时"],
-      tone: "info"
-    }
+    hintShort: "回到区间起点"
+    // 循环回起点同样不出卡片：信息行写第 2 轮，目标行写回到区间起点。
   }),
 
   // 辅助功能弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
-    hintShort: "辅助功能 全部开启",
+    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹、自动按键力度",
+    hintShort: "辅助功能 五项全部开启",
     leftAuto: true,
     rightAuto: true,
-    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true },
+    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true, autoKeyVelocity: true },
     sustain: { mode: "hold", active: true },
     sustainHeld: true
   })

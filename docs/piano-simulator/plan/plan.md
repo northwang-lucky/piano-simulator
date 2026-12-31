@@ -7,8 +7,9 @@
 - 本批 UI 设计已更新到 r21。新增需求见 PRD 第 8 节，本批执行方案见本 PLAN 第 10 节。
 - 第 2–9 节保留首版技术方案与评审记录。与当前状态或本批规则冲突时，以第 1 节和第 10 节为准。
 - 技术调研：`docs/piano-simulator/research/technical-foundation.md`。
-- 本批 PLAN 已通过计划评审，复审任务为 `task_9e427e31ca73`，结论为无阻断项。用户已确认 PRD、PLAN 与 r21 设计。
-- 本批实现和验收已完成，最终 64 项全部通过。证据见 `docs/piano-simulator/verification/case-result.md` 第 14 章。未推送远端。
+- r21 PLAN 已通过评审并完成验收，用户已确认 PRD、PLAN 与 r21 设计。
+- 力度批次当前只做阶段一 UI 与文档草稿，待用户确认后再做针对性评审和实现。`src/` 与 `tests/` 尚未修改。
+- r21 历史证据引用仅作记录。本批新证据一律写仓库外 `/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`，不得重建仓库内 verification 目录。
 
 ## 2. 技术选型与依赖前置条件
 
@@ -200,7 +201,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 曲谱支持开始、暂停、继续、重新开始；按错正常发声但不推进。
 - 移除曲谱必须二次确认：显示曲谱名称与后果，提示录音与映射不受影响；警示色描边；弹窗期间保持原播放状态；取消不清除；确认后释放现场琴键与手动踏板；未加载时隐藏或禁用入口；回放期间锁定。
 - 辅助 select、音区右对齐、主舞台回放、导出 dropdown、空白录音、容量不足与持久化风险提示均按设计实现。
-- 辅助弹窗新增“超范围自动代弹”独立 select，默认关闭；状态区增加对应指示灯，1024×720 与 1440×900 下保持不拥挤、不越界。
+- 辅助弹窗新增“超范围自动代弹”独立 select，默认关闭；辅助开关只在面板显示，底部状态项以第 11.6 节为准。
 - 首版只验收桌面 Chrome 和 Edge，不包含手机、平板、Safari 和 Firefox。
 
 ## 7. 实施阶段、交付物与退出条件
@@ -225,7 +226,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 
 ### 阶段 D：辅助模式与完整验收
 
-- 开发角色补齐自动升降调、延音三模式、自动黑键、另一只手补位、满载兜底与超范围自动代弹；前端开发补齐辅助 select 与指示灯。
+- 开发角色补齐自动升降调、延音三模式、自动黑键、另一只手补位、满载兜底与超范围自动代弹；前端开发补齐辅助 select 与面板状态。
 - 检查角色先写检查项清单，再执行全部高价值验证；主会话复核，缺陷修复后由检查角色复审。
 - 退出条件：PRD 验收项全部有结果，阻断缺陷清零，证据齐全。
 
@@ -255,7 +256,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 浏览器验证分割点调整、和弦逐音分手、重叠音区与左右手快捷键，确认目标只触发一次。
 - 浏览器验证多轨自动分配默认 C4 与调整后的重分配，以及自动黑键与自动代弹组合开启时的优先级、释放点、界面标记和事件时长。
 - 浏览器验证基础补位、满载自动发声兜底、超范围自动代弹开关两种状态、全部超出自动推进，以及录制和导出中的实际音符完整性。
-- 按设计稿核对显示项：琴键电脑键位标签、左右手当前音区、重叠提示、手动踏板与延音模式及实际延音状态，以及手动踏板、自动升降调、延音模式、自动黑键、超范围自动代弹、延音保持六个指示灯。
+- 按设计稿核对琴键标签、音区、重叠提示、手动踏板与延音状态。当前底栏只验收手动踏板与延音保持两项，见第 11.6 节。
 - 真实 MIDI、MusicXML、长录音、损坏记录和多标签页同时保存检查错误恢复与并发行为。
 - 10 分钟量级录音分片导出：片首持续音无断裂、WAV 与 MP3 一致、记录峰值内存和耗时并标明实测。
 
@@ -349,7 +350,7 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - `ScoreTargetNote` 与 `TimedScoreNote` 显式携带 `velocity`。`buildTimedScoreNotes` 和 `buildTargetGroups` 必须保留该字段，自动排程不得用默认力度覆盖曲谱值。
 - 排程直接读取逐音 `start`、`end` 和 `velocity`。不得用 `currentGroup.end` 替代单音结束时间，也不得把和弦统一成同一个时值。
 - 自动升降调仍可计算有效映射和手动演奏提示，但自动音符始终使用曲谱原音高，手动音区偏移也不参与自动音高计算。
-- 底部辅助指示灯继续显示各开关配置，不新增置灰态；指示灯的开启不代表自动黑键或自动代弹可以重复认领。
+- 辅助开关继续在面板显示，底部不出现这些辅助状态；开关开启不代表自动黑键或自动代弹可以重复认领。
 - 曲谱延音和持续延音继续进入现有 `resolveEffectiveSustain`，手动空格仍可叠加。
 - 用户加花走既有现场输入路径，不调用目标推进，不使自动会话失效，也不重新排程已经认领的自动音符。
 - 自动演奏不得沿用自动黑键的手动音符抑制结果。用户弹奏相同音高时也允许同音重击，并使用独立实例编号。
@@ -445,3 +446,70 @@ MIDI 通过 `@tonejs/midi` 转成统一模型。MusicXML 支持 `part`、`measur
 - 检查清单和结果包含命令、退出码、证据路径与未覆盖边界。
 - 每轮改动创建本地英文 commit，作者为 `North Wang <wyb_goodluck@163.com>`。
 - 不执行 `git push`、`git reset --hard` 或历史覆盖。
+
+
+## 11. 力度体系与画面精简实施增量（阶段一草稿）
+
+### 11.1 阶段边界与角色所有权
+
+- 当前只完成 UI 预览和本文档。用户确认 UI 后，先做针对性增量评审，再修改实现。
+- 开发角色负责 `src/core`、`src/input`、`src/app`、必要的 `src/storage` 和 `tests/unit`。
+- 前端开发只修改 `src/ui`。共享输入签名在并行前由主会话固定，避免同时改输入层。
+- 本批不新增依赖，不改变全局增益与采样阈值，不修改自动黑键和自动代弹力度。
+- 验收证据只写 `/Users/bytedance/.minimax/workspace/piano-verification-evidence/final-merged/`。不得在仓库内创建 verification 目录或强加忽略文件。
+
+### 11.2 力度常量与纯函数
+
+- 在 core 常量出口集中定义 `AUTO_PERFORMANCE_MIN_VELOCITY = 80`、`KEY_SOFT_VELOCITY = 60`、`KEY_BASE_VELOCITY = 80`、`KEY_ACCENT_VELOCITY = 115`、`POINTER_MIN_VELOCITY = 50`、`POINTER_MAX_VELOCITY = 115`。
+- 时间窗容差定义 `SCORE_VELOCITY_TIME_EPSILON = 1e-4`，不重复使用魔法数字。
+- 在 app 增加手弹力度纯函数，输入使用对象封装：开关、pitch、当前目标组、timedNotes、position 和关闭时的回退力度。
+- 开关关闭时返回调用方回退力度；开启时依次执行目标组同音、时间窗同音、80 兜底。
+- 目标组同音取第一条；时间窗重叠取 start 最大；未加载曲谱自然返回 80。
+
+### 11.3 自动演奏唯一力度入口
+
+- `buildAutoPerformanceActions` 统一执行 `Math.max(note.velocity, AUTO_PERFORMANCE_MIN_VELOCITY)`。
+- `planAssistedTargets` 的 Auto 分支也调用该入口，不保留第二份自动动作映射，确保标记、调度与录制不会使用不同力度。
+- `scheduleAutoNotes`、`engine.scheduleAutoNote` 和 `recorder.recordNoteOnAt` 继续消费同一个 `AutoNoteAction.velocity`，不在下游二次修改。
+- 单测覆盖低于 80、等于 80、高于 80，以及自动黑键和代弹不受影响的边界。
+
+### 11.4 键盘输入接口与 Shift 状态
+
+- `KeyboardInputController` 单独维护 ShiftLeft 与 ShiftRight 状态，不放进音符 pressed 集合。
+- 输入层提供 `KeyboardNoteOnParams`，包含 code 与按下时的 modifierVelocity；回调改成对象参数。
+- 当某侧 Shift 未被自定义映射占用时，按下或松开只更新修饰状态，不调用音符 on/off。
+- 当某侧 Shift 已映射为音符时，该 code 走普通音符路径，modifierVelocity 固定 80。
+- 普通音符按下时，左 Shift 优先返回 60；否则右 Shift 返回 115；都未按返回 80。
+- `use-live-performance.ts` 在音高解析后，根据开关选择 modifierVelocity 或三级曲谱力度，再调用统一的 `startPitch({ pitch, velocity })`。
+- `InternalVoice.velocity`、采样就绪后的补发、`engine.noteOn` 与 `onLiveVoice` 全部使用该 voice 已锁定的力度，不再读取旧 DEFAULT_VELOCITY=88。
+
+### 11.5 鼠标力度与共享发声入口
+
+- `PointerInputController` 输出 `{ pitch, velocity }`，在 handlePointerDown 按当前键矩形计算落点比例。
+- 比例先 clamp，再映射到 50–115。rect.height 不大于 0 时返回基准 80，避免非法数值。
+- `use-live-performance.ts` 接收后，在开关开启时覆盖为三级曲谱力度；关闭时保留落点力度。
+- pointerId 与 voice 的对应关系保持现有释放语义。黑键使用自己的矩形，不借用白键高度。
+
+### 11.6 辅助设置与 UI
+
+- `AssistConfig`、`AssistSettingsState` 增加 `autoKeyVelocity`，默认 false。当前辅助设置仅存内存，不新增 localStorage 字段。
+- `ControlBars` 的 assistAny 纳入该开关；自动按键力度只在辅助面板第五行显示。
+- `buildStatusItems` 普通态与回放态都只返回手动踏板、延音保持两项，保留既有 key、label、hint、on 结构，不改 getAssistIndicators 或 resolveEffectiveSustain。
+- 手动踏板显示已踩下/未踩下，普通 hint 为空格、回放 hint 为录音；延音保持显示保持中/未保持且不设 hint。两项使用 space-between 分布在左右两端。
+- 底栏高度、statusY 与 screenH 公式不变，不新增其他辅助状态项。单测覆盖普通开关、回放踏板和延音状态。
+- `AssistPanel.tsx` 增加第五行与 subtitle，更新过时注释；面板高度采用响应式紧凑布局或内部滚动，完成按钮始终可见。
+- 按键映射说明补 Shift 自定义绑定兼容提示。
+- `score-summary.ts` 在 Auto、Range、Wait 的 Playing 分支统一返回 hintCard null；Range 的 Stopped 模式卡也返回 null。
+- wrongCard、externalCard、通用载入/暂停卡保持原优先级；infoLine、targetLine、roundLine 和 bar-hint 不删。
+- 删除 ScoreScreen 的 countdown-note、use-score-countdown 的 countdownHint、相关常量和 PianoApp 传参。保留数字、定位 data 属性与 aria-label。
+
+### 11.7 高价值单测与浏览器验收
+
+- 单测：自动下限、三档 Shift、双 Shift、Shift 松开、Shift 自定义映射、鼠标比例与 clamp、三级取音、最近开始、80 兜底、配置默认值。
+- 浏览器：真实键盘和鼠标分别检查引擎与录音事件力度；开启自动按键力度后，确认 Shift 和鼠标位置不再叠加。
+- 使用 `/Users/bytedance/Downloads/菊次郎的夏天.mid` 只读检查自动事件全部不低于 80，普通手弹为 80，导出 WAV/MP3 可解码有声。
+- 回归小步舞曲 3/4、卡农三轨、区间循环、录音回放互斥和倒计时取消。
+- 1024×720 与 1440×900 核对辅助面板、6 灯、自动演奏无提示卡、倒计时无“即将开始”。
+- 浏览器不使用 autoplay 绕过参数，不使用 5199，结束后清理独立端口与 profile。
+- 检查角色先写清单再执行，最终报告、截图、日志和音频分析全部放仓库外 `final-merged/`。
+- 浏览器分别核对 Auto、Range、Wait 演奏中无模式卡，Range 待播与循环回起点无卡片，wrongCard 和 roundLine 保留。

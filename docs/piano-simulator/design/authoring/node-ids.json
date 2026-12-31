@@ -2,347 +2,347 @@
  "frames": [
   {
    "name": "A-01-1440x900 主界面",
-   "id": "1694350385:2"
+   "id": "1736444581:2"
   },
   {
    "name": "A-01-1280x720 主界面",
-   "id": "1694350385:1221"
+   "id": "1736444581:1205"
   },
   {
    "name": "A-01-1024x720 主界面",
-   "id": "1694350385:2321"
+   "id": "1736444581:2283"
   },
   {
    "name": "A-01-1920x1080 主界面",
-   "id": "1694350385:3433"
+   "id": "1736444581:3373"
   },
   {
    "name": "A-02-等待模式",
-   "id": "1694350385:4760"
+   "id": "1736444581:4684"
   },
   {
    "name": "A-03-按错反馈",
-   "id": "1694350385:5989"
+   "id": "1736444581:5892"
   },
   {
    "name": "A-04-录制中",
-   "id": "1694350385:7221"
+   "id": "1736444581:7108"
   },
   {
    "name": "A-05-暂停",
-   "id": "1694350385:8445"
+   "id": "1736444581:8316"
   },
   {
    "name": "A-12-空状态",
-   "id": "1694350385:9666"
+   "id": "1736444581:9521"
   },
   {
    "name": "A-15-窗口失去焦点",
-   "id": "1694350385:10877"
+   "id": "1736444581:10716"
   },
   {
    "name": "A-18-回放中",
-   "id": "1694350385:12098"
+   "id": "1736444581:11921"
   },
   {
    "name": "A-19-回放已暂停",
-   "id": "1694350385:13326"
+   "id": "1736444581:13127"
   },
   {
    "name": "A-20-回放拖动定位",
-   "id": "1694350385:14554"
+   "id": "1736444581:14333"
   },
   {
    "name": "A-39-延音模式持续延音",
-   "id": "1694350385:15783"
+   "id": "1736444581:15540"
   },
   {
    "name": "A-40-延音模式曲谱延音",
-   "id": "1694350385:17014"
+   "id": "1736444581:16749"
   },
   {
    "name": "A-41-曲谱延音停顿释放",
-   "id": "1694350385:18245"
+   "id": "1736444581:17958"
   },
   {
    "name": "A-42-手动踏板叠加曲谱延音",
-   "id": "1694350385:19472"
+   "id": "1736444581:19163"
   },
   {
    "name": "A-43-松开空格后曲谱延音继续",
-   "id": "1694350385:20703"
+   "id": "1736444581:20372"
   },
   {
    "name": "A-44-左手音区独立调整",
-   "id": "1694350385:21934"
+   "id": "1736444581:21581"
   },
   {
    "name": "A-45-右手音区独立调整",
-   "id": "1694350385:23159"
+   "id": "1736444581:22790"
   },
   {
    "name": "A-46-跨域和弦双手承接",
-   "id": "1694350385:24384"
+   "id": "1736444581:23999"
   },
   {
    "name": "A-47-自动升降调已开启",
-   "id": "1694350385:25610"
+   "id": "1736444581:25209"
   },
   {
    "name": "A-48-自动升降调未加载曲谱不执行",
-   "id": "1694350385:26835"
+   "id": "1736444581:26418"
   },
   {
    "name": "A-49-自动黑键混合和弦",
-   "id": "1694350385:28045"
+   "id": "1736444581:27612"
   },
   {
    "name": "A-50-自动黑键纯黑键目标",
-   "id": "1694350385:29276"
+   "id": "1736444581:28827"
   },
   {
    "name": "A-51-自动黑键非目标黑键手动",
-   "id": "1694350385:30504"
+   "id": "1736444581:30039"
   },
   {
    "name": "A-52-自动黑键同一目标不重复",
-   "id": "1694350385:31734"
+   "id": "1736444581:31253"
   },
   {
    "name": "A-53-自动黑键未加载曲谱不执行",
-   "id": "1694350385:32958"
+   "id": "1736444581:32461"
   },
   {
    "name": "A-57-音区重叠",
-   "id": "1694350385:34168"
+   "id": "1736444581:33655"
   },
   {
    "name": "A-59-载入完成待播放",
-   "id": "1694350385:35384"
+   "id": "1736444581:34855"
   },
   {
    "name": "A-60-播放倒计时",
-   "id": "1694350385:36613"
+   "id": "1736444581:36068"
   },
   {
    "name": "A-61-继续倒计时",
-   "id": "1694350385:37843"
+   "id": "1736444581:37281"
   },
   {
    "name": "A-62-重新开始倒计时",
-   "id": "1694350385:39061"
+   "id": "1736444581:38482"
   },
   {
    "name": "A-63-自动演奏中",
-   "id": "1694350385:40292"
+   "id": "1736444581:39696"
   },
   {
    "name": "A-64-区间练习中",
-   "id": "1694350385:41523"
+   "id": "1736444581:40905"
   },
   {
    "name": "A-65-区间练习回到起点",
-   "id": "1694350385:42753"
+   "id": "1736444581:42113"
   },
   {
    "name": "A-06-自定义映射",
-   "id": "1694350385:43983"
+   "id": "1736444581:43321"
   },
   {
    "name": "A-06-自定义映射-1024",
-   "id": "1694350385:45591"
+   "id": "1736444581:44913"
   },
   {
    "name": "A-07-按键捕获与冲突",
-   "id": "1694350385:47092"
+   "id": "1736444581:46392"
   },
   {
    "name": "A-07-按键捕获与冲突-1024",
-   "id": "1694350385:48737"
+   "id": "1736444581:48021"
   },
   {
    "name": "A-08-曲谱导入",
-   "id": "1694350385:50275"
+   "id": "1736444581:49537"
   },
   {
    "name": "A-08-曲谱导入-1024",
-   "id": "1694350385:51757"
+   "id": "1736444581:51003"
   },
   {
    "name": "A-09-轨道与声部选择",
-   "id": "1694350385:53132"
+   "id": "1736444581:52356"
   },
   {
    "name": "A-09-轨道与声部选择-1024",
-   "id": "1694350385:54663"
+   "id": "1736444581:53871"
   },
   {
    "name": "A-54-单轨分割点设置",
-   "id": "1694350385:56087"
+   "id": "1736444581:55273"
   },
   {
    "name": "A-54-单轨分割点设置-1024",
-   "id": "1694350385:57536"
+   "id": "1736444581:56706"
   },
   {
    "name": "A-10-录制完成与命名",
-   "id": "1694350385:58878"
+   "id": "1736444581:58026"
   },
   {
    "name": "A-10-录制完成与命名-1024",
-   "id": "1694350385:60290"
+   "id": "1736444581:59422"
   },
   {
    "name": "A-11-空白录音",
-   "id": "1694350385:61595"
+   "id": "1736444581:60705"
   },
   {
    "name": "A-13-曲谱解析失败",
-   "id": "1694350385:62974"
+   "id": "1736444581:62068"
   },
   {
    "name": "A-22-录音记录列表",
-   "id": "1694350385:64381"
+   "id": "1736444581:63459"
   },
   {
    "name": "A-22-录音记录列表-1024",
-   "id": "1694350385:65932"
+   "id": "1736444581:64994"
   },
   {
    "name": "A-23-录音列表为空",
-   "id": "1694350385:67376"
+   "id": "1736444581:66416"
   },
   {
    "name": "A-23-录音列表为空-1024",
-   "id": "1694350385:68784"
+   "id": "1736444581:67808"
   },
   {
    "name": "A-24-重命名录音",
-   "id": "1694350385:70085"
+   "id": "1736444581:69087"
   },
   {
    "name": "A-24-重命名录音-1024",
-   "id": "1694350385:71778"
+   "id": "1736444581:70764"
   },
   {
    "name": "A-25-删除录音确认",
-   "id": "1694350385:73364"
+   "id": "1736444581:72328"
   },
   {
    "name": "A-25-删除录音确认-1024",
-   "id": "1694350385:75097"
+   "id": "1736444581:74039"
   },
   {
    "name": "A-26-保存被阻止",
-   "id": "1694350385:76717"
+   "id": "1736444581:75637"
   },
   {
    "name": "A-26-保存被阻止-1024",
-   "id": "1694350385:78178"
+   "id": "1736444581:77082"
   },
   {
    "name": "A-27-持久化风险提示",
-   "id": "1694350385:79532"
+   "id": "1736444581:78414"
   },
   {
    "name": "A-27-持久化风险提示-1024",
-   "id": "1694350385:80980"
+   "id": "1736444581:79846"
   },
   {
    "name": "A-28-录音不可用",
-   "id": "1694350385:82321"
+   "id": "1736444581:81165"
   },
   {
    "name": "A-28-录音不可用-1024",
-   "id": "1694350385:83873"
+   "id": "1736444581:82701"
   },
   {
    "name": "A-29-列表录制中不可回放",
-   "id": "1694350385:85318"
+   "id": "1736444581:84124"
   },
   {
    "name": "A-29-列表录制中不可回放-1024",
-   "id": "1694350385:86899"
+   "id": "1736444581:85689"
   },
   {
    "name": "A-30-列表曲谱未归零不可回放",
-   "id": "1694350385:88373"
+   "id": "1736444581:87141"
   },
   {
    "name": "A-30-列表曲谱未归零不可回放-1024",
-   "id": "1694350385:89951"
+   "id": "1736444581:88703"
   },
   {
    "name": "A-31-列表回放未停止不可回放",
-   "id": "1694350385:91422"
+   "id": "1736444581:90152"
   },
   {
    "name": "A-31-列表回放未停止不可回放-1024",
-   "id": "1694350385:93009"
+   "id": "1736444581:91717"
   },
   {
    "name": "A-32-移除曲谱确认",
-   "id": "1694350385:94483"
+   "id": "1736444581:93169"
   },
   {
    "name": "A-32-移除曲谱确认-1024",
-   "id": "1694350385:95868"
+   "id": "1736444581:94538"
   },
   {
    "name": "A-33-导出下拉展开",
-   "id": "1694350385:97146"
+   "id": "1736444581:95794"
   },
   {
    "name": "A-33-导出下拉展开-1024",
-   "id": "1694350385:98705"
+   "id": "1736444581:97337"
   },
   {
    "name": "A-34-导出下拉向上展开",
-   "id": "1694350385:100157"
+   "id": "1736444581:98767"
   },
   {
    "name": "A-34-导出下拉向上展开-1024",
-   "id": "1694350385:101716"
+   "id": "1736444581:100310"
   },
   {
    "name": "A-55-辅助模式配置",
-   "id": "1694350385:103168"
+   "id": "1736444581:101740"
   },
   {
    "name": "A-55-辅助模式配置-1024",
-   "id": "1694350385:104688"
+   "id": "1736444581:103275"
   },
   {
    "name": "A-56-辅助模式全部开启",
-   "id": "1694350385:106101"
+   "id": "1736444581:104697"
   },
   {
    "name": "A-58-辅助模式延音下拉展开",
-   "id": "1694350385:107627"
+   "id": "1736444581:106232"
   },
   {
    "name": "A-66-区间练习设置",
-   "id": "1694350385:109156"
+   "id": "1736444581:107776"
   },
   {
    "name": "A-66-区间练习设置-1024",
-   "id": "1694350385:110576"
+   "id": "1736444581:109180"
   },
   {
    "name": "A-67-区间练习范围非法",
-   "id": "1694350385:111889"
+   "id": "1736444581:110471"
   },
   {
    "name": "A-14-浏览器音频能力不足",
-   "id": "1694350385:113310"
+   "id": "1736444581:111876"
   },
   {
    "name": "A-16-窗口过小提示",
-   "id": "1694350385:113800"
+   "id": "1736444581:112366"
   },
   {
    "name": "A-17-默认键位",
-   "id": "1694350385:114078"
+   "id": "1736444581:112644"
   }
  ],
  "flow": {
@@ -534,7 +534,7 @@
    {
     "id": "P13",
     "title": "Part 13 辅助功能配置",
-    "sub": "辅助功能入口在录音记录右侧，统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；四个配置项各用一个独立 select，所有辅助功能默认关闭，下方显示独立状态指示灯。",
+    "sub": "辅助功能入口在录音记录右侧，统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度；五个配置项各用一个独立 select，所有辅助功能默认关闭，底部状态栏只显示手动踏板和延音保持两项。",
     "top": 53070,
     "bottom": 54770,
     "width": 6944,
@@ -5257,34 +5257,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5302,7 +5285,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5327,34 +5311,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5372,7 +5339,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5398,34 +5366,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5443,7 +5394,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5467,34 +5419,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5512,7 +5447,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5533,34 +5469,17 @@
    "recordDisabled": false,
    "playbackLock": false,
    "keyStates": {},
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5578,7 +5497,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5599,34 +5519,17 @@
    "recordDisabled": false,
    "playbackLock": false,
    "keyStates": {},
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5644,7 +5547,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5669,34 +5573,17 @@
     "60": "down",
     "64": "down"
    },
-   "assistItems": [
+   "statusItems": [
     {
-     "label": "录音 手动踏板 已踩下",
-     "hint": "来自录音事件",
+     "key": "pedal",
+     "label": "手动踏板 已踩下",
+     "hint": "录音",
      "on": true
     },
     {
-     "label": "录音 自动升降调 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音模式 关闭",
-     "hint": "来自录音事件",
-     "on": false
-    },
-    {
-     "label": "录音 自动黑键 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 超范围自动代弹",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音保持中",
+     "key": "sustainHeld",
+     "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -5714,7 +5601,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5749,34 +5637,17 @@
     "60": "down",
     "64": "down"
    },
-   "assistItems": [
+   "statusItems": [
     {
-     "label": "录音 手动踏板 已踩下",
-     "hint": "来自录音事件",
+     "key": "pedal",
+     "label": "手动踏板 已踩下",
+     "hint": "录音",
      "on": true
     },
     {
-     "label": "录音 自动升降调 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音模式 关闭",
-     "hint": "来自录音事件",
-     "on": false
-    },
-    {
-     "label": "录音 自动黑键 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 超范围自动代弹",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音保持中",
+     "key": "sustainHeld",
+     "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -5794,7 +5665,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5829,34 +5701,17 @@
     "60": "down",
     "64": "down"
    },
-   "assistItems": [
+   "statusItems": [
     {
-     "label": "录音 手动踏板 已踩下",
-     "hint": "来自录音事件",
+     "key": "pedal",
+     "label": "手动踏板 已踩下",
+     "hint": "录音",
      "on": true
     },
     {
-     "label": "录音 自动升降调 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音模式 关闭",
-     "hint": "来自录音事件",
-     "on": false
-    },
-    {
-     "label": "录音 自动黑键 关闭",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 超范围自动代弹",
-     "hint": "回放不重算",
-     "on": false
-    },
-    {
-     "label": "录音 延音保持中",
+     "key": "sustainHeld",
+     "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -5874,7 +5729,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5905,34 +5761,17 @@
    "recordDisabled": false,
    "playbackLock": false,
    "keyStates": {},
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -5950,7 +5789,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -5974,34 +5814,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 持续延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -6042,34 +5865,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 曲谱延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -6109,34 +5915,17 @@
    "keyStates": {
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 曲谱延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6177,34 +5966,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 已踩下",
      "hint": "空格",
      "on": true
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 曲谱延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -6245,34 +6017,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 曲谱延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -6313,34 +6068,17 @@
     "45": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6358,7 +6096,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -6382,34 +6121,17 @@
     "45": "down",
     "81": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6427,7 +6149,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -6451,34 +6174,17 @@
     "48": "target",
     "84": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 开启",
-     "hint": "对齐音高",
-     "on": true
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6519,34 +6225,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6564,7 +6253,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -6588,34 +6278,17 @@
     "48": "down",
     "72": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 开启",
-     "hint": "对齐音高",
-     "on": true
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6653,34 +6326,17 @@
    "recordDisabled": false,
    "playbackLock": false,
    "keyStates": {},
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 开启",
-     "hint": "对齐音高",
-     "on": true
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6722,34 +6378,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6790,34 +6429,17 @@
     "66": "auto",
     "68": "auto"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6859,34 +6481,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6926,34 +6531,17 @@
    "keyStates": {
     "66": "autoDown"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -6993,34 +6581,17 @@
    "keyStates": {
     "61": "down"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7062,34 +6633,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7107,7 +6661,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7132,34 +6687,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7177,7 +6715,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7198,34 +6737,17 @@
    "recordDisabled": false,
    "playbackLock": false,
    "keyStates": {},
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7243,7 +6765,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7268,34 +6791,17 @@
     "64": "auto",
     "67": "auto"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7313,7 +6819,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7339,34 +6846,17 @@
     "67": "auto",
     "72": "down"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7384,7 +6874,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7409,34 +6900,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7454,7 +6928,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7479,34 +6954,17 @@
     "64": "target",
     "67": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 关闭",
-     "hint": "对齐音高",
-     "on": false
-    },
-    {
-     "label": "延音模式 关闭",
-     "hint": "按音符时间",
-     "on": false
-    },
-    {
-     "label": "自动黑键 关闭",
-     "hint": "系统代弹",
-     "on": false
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "关闭",
-     "on": false
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音未保持",
+     "hint": null,
      "on": false
     }
    ],
@@ -7524,7 +6982,8 @@
     "transpose": false,
     "sustain": "off",
     "black": false,
-    "outOfScope": false
+    "outOfScope": false,
+    "autoKeyVelocity": false
    },
    "sustain": {
     "mode": "off",
@@ -7548,34 +7007,17 @@
     "67": "down",
     "69": "target"
    },
-   "assistItems": [
+   "statusItems": [
     {
+     "key": "pedal",
      "label": "手动踏板 未踩下",
      "hint": "空格",
      "on": false
     },
     {
-     "label": "自动升降调 开启",
-     "hint": "对齐音高",
-     "on": true
-    },
-    {
-     "label": "延音模式 持续延音",
-     "hint": "按音符时间",
-     "on": true
-    },
-    {
-     "label": "自动黑键 开启",
-     "hint": "系统代弹",
-     "on": true
-    },
-    {
-     "label": "超范围自动代弹",
-     "hint": "开启",
-     "on": true
-    },
-    {
+     "key": "sustainHeld",
      "label": "延音保持中",
+     "hint": null,
      "on": true
     }
    ],
@@ -7593,7 +7035,8 @@
     "transpose": true,
     "sustain": "hold",
     "black": true,
-    "outOfScope": true
+    "outOfScope": true,
+    "autoKeyVelocity": true
    },
    "sustain": {
     "mode": "hold",
@@ -7601,8 +7044,8 @@
    },
    "manualPedal": false,
    "sustainHeld": true,
-   "hint": "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
-   "hintShort": "辅助功能 全部开启",
+   "hint": "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹、自动按键力度",
+   "hintShort": "辅助功能 五项全部开启",
    "playDisabled": false,
    "pauseDisabled": false,
    "restartDisabled": false,
@@ -8522,7 +7965,7 @@
  },
  "assistPanel": {
   "w": 620,
-  "h": 636
+  "h": 696
  },
  "assistRows": [
   {
@@ -8578,6 +8021,21 @@
    "id": "outOfScope",
    "title": "超范围自动代弹",
    "desc": "关闭时另一只手补位与满载兜底；开启后直接自动代弹。",
+   "options": [
+    {
+     "id": "off",
+     "label": "关闭"
+    },
+    {
+     "id": "on",
+     "label": "开启"
+    }
+   ]
+  },
+  {
+   "id": "autoKeyVelocity",
+   "title": "自动按键力度",
+   "desc": "开启后手弹力度按谱面三级取音，覆盖 Shift 与鼠标落点",
    "options": [
     {
      "id": "off",

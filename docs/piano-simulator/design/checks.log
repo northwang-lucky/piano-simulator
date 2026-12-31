@@ -178,3 +178,109 @@ A-67：起始小节与结束小节下拉框都显示「第 8 小节」；两行�
 # design.md 原地更新
 $ 原地更新 docs/piano-simulator/design/design.md（r21，新增 1.7 小节，同步第 4、12.3、12.5、15、16 节）
 没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json；没有全量导出，没有运行自定义设计检查
+
+# ---- 力度批次阶段一 UI 增量（r22）----
+# 记录时间：2026-12-31 16:45
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/velocity-batch-spec.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/velocity-batch/design/
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 86
+
+$ openpencil eval ui.fig --stdin --json（只读量取 A-55-辅助模式配置-1024 几何与底灯）
+exit=0
+窗口 1024×720；面板 620×696，窗口内 x=202 y=12，完整不越界
+「完成」按钮 132×40，窗口内 y=644，底边 684，不裁切
+PanelRow 五行：transpose / sustain / black / outOfScope / autoKeyVelocity
+底灯 Led 节点 6 个（A-55、A-55-1024、A-56、A-58 均为 6 个）
+面板内文字越界 0 处
+
+$ openpencil eval ui.fig --stdin --json（只读检查 A-63 与三张倒计时）
+exit=0
+A-63：屏内提示卡节点 0 个；保留 infoLine、targetLine「目标 C4 E4 G4 · 由系统自动演奏」、BarHint
+A-60 / A-61 / A-62：CountdownScrim、CountdownGlow、CountdownPlate、CountdownRing、CountdownNumber 齐备；CountdownNote 0 个；「即将开始」0 处
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115054 个节点；FRAME 12719、RECTANGLE 89856、TEXT 7613、ELLIPSE 4283、VECTOR 583
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30707
+{'effect-style-required': 15633, 'prefer-auto-layout': 12295, 'consistent-radius': 1700, 'pixel-perfect': 1079}
+
+# 受影响预览导出到仓库外（8 张，全部 exit=0）
+$ openpencil export ui.fig --node 459749335:40289 -f png -s 1 -o .../velocity-batch/design/A-63-自动演奏中.png   exit=0
+$ openpencil export ui.fig --node 459749335:36613 -f png -s 1 -o .../velocity-batch/design/A-60-播放倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:37842 -f png -s 1 -o .../velocity-batch/design/A-61-继续倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:39059 -f png -s 1 -o .../velocity-batch/design/A-62-重新开始倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:103159 -f png -s 1 -o .../velocity-batch/design/A-55-辅助模式配置.png   exit=0
+$ openpencil export ui.fig --node 459749335:104710 -f png -s 1 -o .../velocity-batch/design/A-55-辅助模式配置-1024.png   exit=0
+$ openpencil export ui.fig --node 459749335:106154 -f png -s 1 -o .../velocity-batch/design/A-56-辅助模式全部开启.png   exit=0
+$ openpencil export ui.fig --node 459749335:107711 -f png -s 1 -o .../velocity-batch/design/A-58-辅助模式延音下拉展开.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+A-63：屏内无提示卡，下落音符无遮挡，左上信息行、目标行、第二排提示完整 → 符合预期
+A-60 / A-61 / A-62：只有黄铜圆盘与大数字 3 / 2 / 1，没有「即将开始」 → 符合预期
+A-55 / A-55-1024：五行 select，第 5 行「自动按键力度」默认关闭，面板与「完成」按钮完整 → 符合预期
+A-56：五项全部开启，底部仍是六个指示灯 → 符合预期
+A-58：延音菜单三项完整展开，不超出弹窗 → 符合预期
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r22，新增 1.8、第 19、20 节，同步第 5、6、11、12.2、12.4、17、18 节）
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json；没有全量导出，没有运行自定义设计检查；仓库内没有生成 docs/piano-simulator/verification/
+# ---- 最终合并设计清理（附录 B 与附录 C 定稿）----
+# 记录时间：2026-12-31 17:23
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/velocity-batch-spec.md（正文 + 附录 B + 附录 C）
+# 改动范围：只有 docs/piano-simulator/design/
+
+# 源码清理
+layout.js：删掉方向 D 的 STATUS_* 常量、statusCapsule、statusBarRow 和方向 D 版 assistStatusBar，改为最终两项版 assistStatusBar
+main-build.js：statusBarSpec 改为 statusBarItems（pedal、sustainHeld 两项；回放时 pedal 提示为「录音」）
+main.js：删掉 statusCombo；wait、rangePractice、rangeLoop 三个状态不再出 card
+entry.js：删掉 STATUS_BAR_FRAMES（A-68、A-69 两张方向 D 画板）；STATE_SNAPSHOT 字段改为 statusItems
+canvas-plan.js：删掉条件节点 C13、分区 P15、引导线 F124、F125
+panel-assist.js：只改注释口径，第 5 行与 620×696 面板尺寸未改
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 86
+分区 14 个，小组 28 个，引导线布通 121 条，未布通 0 条
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，113879 个节点；FRAME 12716、RECTANGLE 89853、TEXT 7108、ELLIPSE 3619、VECTOR 583
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=29532
+{'effect-style-required': 14793, 'prefer-auto-layout': 12292, 'consistent-radius': 1700, 'pixel-perfect': 747}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；Led 2 个；文字 手动踏板 未踩下 / 空格 / 延音未保持，右项右端 952，在栏内
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；Led 2 个；右项右端 1368，在栏内
+A-18-回放中：手动踏板 已踩下 + 提示「录音」+ 延音保持中；Led 2 个
+A-55 / A-55-1024 / A-56：底栏只有两项；A-56 延音保持中
+A-55-辅助模式配置-1024：ModalPanel 620×696，窗口内 x=202 y=12，完整不越界；PanelRow 五行 transpose / sustain / black / outOfScope / autoKeyVelocity；SelectValue/autoKeyVelocity = 关闭（A-56 为 开启）
+提示卡 HintBar：A-02-等待模式 0、A-63-自动演奏中 0、A-64-区间练习中 0、A-65-区间练习回到起点 0
+A-65 保留信息行「第 2 轮」与目标行「回到区间起点」
+A-03-按错反馈 1 张、A-59-载入完成待播放 1 张、A-18-回放中 1 张（非模式卡，按口径保留）
+A-60-播放倒计时：CountdownNote 0 个，「即将开始」0 处
+13 张画板里 StatusCapsule / StatusGroup / StatusDivider 一类残留节点 0 个
+
+# 残留检查
+design/authoring/src：搜索 方向 D / 标签带 / 胶囊 / 六个指示灯 / 第 7 灯 / statusCapsule / statusBarSpec / statusCombo / A-68 / A-69 / C13 / P15 / F124 / F125 → 无匹配
+design.md：同样的词只出现在第 21 节（第 602–606、635、637 行），用于记录删除动作，不是现行口径
+第 227 行「底部仍是六个指示灯」属于 16:45 那批 r22 记录的历史描述，本轮没有改写
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# 仓库内没有 docs/piano-simulator/verification/；没有新增 manifest 或第二个设计文件
+# 本轮没有执行任何 Git 写操作

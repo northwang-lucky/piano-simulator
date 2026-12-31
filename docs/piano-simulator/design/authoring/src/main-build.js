@@ -1,18 +1,14 @@
 // 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
-// 底部辅助状态区的六组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
-// 第六组「超范围自动代弹」的状态文字放在提示位，窄窗口下只剩名称和指示灯，亮灭表达开关。
-function assistStatusItems(S) {
-  if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false, outOfScope: false };
-  const sustain = S.sustain || { mode: "off", active: false };
-  const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，其余辅助功能不在底部显示。
+// 回放期间这两项跟录音事件里的踏板和延音状态，手动踏板的提示文字改成「录音」。
+function statusBarItems(S) {
+  const replay = S.playbackLock === true;
+  const recorded = S.pedal || {};
+  const manualPedal = replay ? recorded.manualPedal === true : S.manualPedal === true;
+  const sustainHeld = replay ? recorded.sustainHeld === true : S.sustainHeld === true;
   return [
-    { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐音高", on: assist.transpose === true },
-    { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
-    { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
-    { label: "超范围自动代弹", hint: assist.outOfScope ? "开启" : "关闭", on: assist.outOfScope === true },
-    { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
+    { key: "pedal", label: "手动踏板 " + (manualPedal ? "已踩下" : "未踩下"), hint: replay ? "录音" : "空格", on: manualPedal },
+    { key: "sustainHeld", label: sustainHeld ? "延音保持中" : "延音未保持", hint: null, on: sustainHeld }
   ];
 }
 
@@ -38,7 +34,7 @@ function buildMain(page, name, w, h, stateName) {
     infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
     card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
   });
-  // 开始前的 3 秒倒计时：屏幕压暗，正中央显示大号数字 3、2、1。
+  // 开始前的 3 秒倒计时：屏幕压暗，正中央只显示大号数字 3、2、1，不带「即将开始」文字。
   // 倒计时期间曲谱时钟不推进、不做目标推进判定、不触发自动演奏发声；取消后不会误启动。
   if (S.countdown) {
     const midX = Math.round(M.keysW / 2);
@@ -52,7 +48,6 @@ function buildMain(page, name, w, h, stateName) {
     });
     ring(screen, { name: "CountdownRing", x: midX - 82, y: midY - 82, w: 164, h: 164, stroke: solid("#F3DC9A", 0.9), strokeWeight: 2 });
     text(screen, String(S.countdown), { x: midX - 74, middleY: midY, width: 148, align: "CENTER", size: 88, font: FONT.cjkBold, fill: solid(THEME_A.plateInk), name: "CountdownNumber" });
-    silk(screen, S.countdownNote || "即将开始", { x: midX - 120, y: midY + 82, width: 240, align: "CENTER", size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "CountdownNote" });
   }
 
   const barX = M.side;
@@ -182,8 +177,8 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "左手 " + leftRange + " · Q 降八度 E 升八度 · " + (S.leftAuto ? "自动对齐" : "手动") + overlapText, { x: M.side, y: rangeY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextLeft" });
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
-  // 底部辅助状态区：一行五组独立指示灯，不放踏板实体，也不承担开关操作。
+  // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: assistStatusItems(S) });
+  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: statusBarItems(S) });
   return holder;
 }

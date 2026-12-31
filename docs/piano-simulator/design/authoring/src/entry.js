@@ -142,7 +142,7 @@ Object.keys(MAIN_STATES).forEach((name) => {
     recordDisabled: s.recordDisabled === true,
     playbackLock: s.playbackLock === true,
     keyStates: s.keyStates,
-    assistItems: assistStatusItems(s),
+    statusItems: statusBarItems(s),
     scoreDisabled: s.scoreDisabled,
     scoreLoaded: s.scoreLoaded !== false,
     removeDisabled: s.scoreLoaded === false || s.recording === true || s.playbackLock === true,

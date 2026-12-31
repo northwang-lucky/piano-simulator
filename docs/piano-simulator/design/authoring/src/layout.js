@@ -156,36 +156,24 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部辅助状态区：一行六组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
-// 各组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，一左一右拉开。
+// 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
-  const count = o.items.length;
-  const build = function (withHint) {
-    return o.items.map(function (item) {
-      const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk });
-      const hintNode = withHint && item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk }) : null;
-      return { item: item, labelNode: labelNode, hintNode: hintNode, width: 22 + labelNode.width + (hintNode ? 14 + hintNode.width : 0) };
-    });
+  const LED_OFFSET = 22;
+  const HINT_GAP = 14;
+  // 先量出这一项的自然宽度，再决定贴左还是贴右。
+  const draw = function (item, right) {
+    const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk, name: "StatusLabel/" + item.key });
+    const hintNode = item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk, name: "StatusHint/" + item.key }) : null;
+    const width = LED_OFFSET + labelNode.width + (hintNode ? HINT_GAP + hintNode.width : 0);
+    const x = right ? o.x + o.span - width : o.x;
+    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: item.on });
+    labelNode.x = x + LED_OFFSET;
+    if (hintNode) hintNode.x = Math.round(labelNode.x + labelNode.width + HINT_GAP);
   };
-  const drop = function (measured) {
-    measured.forEach(function (m) { m.labelNode.remove(); if (m.hintNode) m.hintNode.remove(); });
-  };
-  let measured = build(true);
-  let groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-  let gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
-  if (gap < 24) {
-    drop(measured);
-    measured = build(false);
-    groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-    gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
-  }
-  measured.forEach(function (m, i) {
-    const x = o.x + i * (groupW + gap);
-    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: m.item.on });
-    m.labelNode.x = x + 22;
-    if (m.hintNode) m.hintNode.x = Math.round(m.labelNode.x + m.labelNode.width + 14);
-  });
+  draw(o.items[0], false);
+  draw(o.items[1], true);
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。

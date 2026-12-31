@@ -981,36 +981,24 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部辅助状态区：一行六组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
-// 各组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，一左一右拉开。
+// 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
-  const count = o.items.length;
-  const build = function (withHint) {
-    return o.items.map(function (item) {
-      const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk });
-      const hintNode = withHint && item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk }) : null;
-      return { item: item, labelNode: labelNode, hintNode: hintNode, width: 22 + labelNode.width + (hintNode ? 14 + hintNode.width : 0) };
-    });
+  const LED_OFFSET = 22;
+  const HINT_GAP = 14;
+  // 先量出这一项的自然宽度，再决定贴左还是贴右。
+  const draw = function (item, right) {
+    const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk, name: "StatusLabel/" + item.key });
+    const hintNode = item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk, name: "StatusHint/" + item.key }) : null;
+    const width = LED_OFFSET + labelNode.width + (hintNode ? HINT_GAP + hintNode.width : 0);
+    const x = right ? o.x + o.span - width : o.x;
+    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: item.on });
+    labelNode.x = x + LED_OFFSET;
+    if (hintNode) hintNode.x = Math.round(labelNode.x + labelNode.width + HINT_GAP);
   };
-  const drop = function (measured) {
-    measured.forEach(function (m) { m.labelNode.remove(); if (m.hintNode) m.hintNode.remove(); });
-  };
-  let measured = build(true);
-  let groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-  let gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
-  if (gap < 24) {
-    drop(measured);
-    measured = build(false);
-    groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-    gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
-  }
-  measured.forEach(function (m, i) {
-    const x = o.x + i * (groupW + gap);
-    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: m.item.on });
-    m.labelNode.x = x + 22;
-    if (m.hintNode) m.hintNode.x = Math.round(m.labelNode.x + m.labelNode.width + 14);
-  });
+  draw(o.items[0], false);
+  draw(o.items[1], true);
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。
@@ -1120,12 +1108,11 @@ function mainState(o) {
     hitLineColor: null,
     playback: null,
     countdown: null,
-    countdownNote: null,
     leftOffset: 0,
     rightOffset: 0,
     leftAuto: false,
     rightAuto: false,
-    assist: { transpose: false, sustain: "off", black: false, outOfScope: false },
+    assist: { transpose: false, sustain: "off", black: false, outOfScope: false, autoKeyVelocity: false },
     sustain: { mode: "off", active: false },
     manualPedal: false,
     sustainHeld: false,
@@ -1133,15 +1120,8 @@ function mainState(o) {
   }, o);
 }
 
-// 回放期间底部状态区显示录音事件里的踏板状态，辅助功能在回放期间不重新计算。
-const PLAYBACK_PEDAL = [
-  { label: "录音 手动踏板 已踩下", hint: "来自录音事件", on: true },
-  { label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
-  { label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
-  { label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
-  { label: "录音 超范围自动代弹", hint: "回放不重算", on: false },
-  { label: "录音 延音保持中", on: true }
-];
+// 回放期间底部状态栏的两项跟录音事件里的踏板和延音状态。
+const PLAYBACK_STATUS = { manualPedal: true, sustainHeld: true };
 
 const PLAYBACK_LOCK_LINES = ["键盘和鼠标演奏已停用，曲谱与演奏控件已锁定", "停止回放后恢复"];
 
@@ -1160,8 +1140,8 @@ const MAIN_STATES = {
     targetLine: "目标 E4 G4",
     modeLine: "等待模式",
     hint: "等待模式：按对全部目标音，曲谱才前进",
-    hintShort: "等待目标音",
-    card: { title: "等待模式", lines: ["已按对 C4，还差 E4、G4", "按对全部目标音后曲谱才前进"], tone: "info" }
+    hintShort: "等待目标音"
+    // 等待模式演奏中不生成屏内提示卡：只保留左上信息行、目标行和第二排提示。
   }),
   wrong: mainState({
     mode: "wait",
@@ -1232,7 +1212,7 @@ const MAIN_STATES = {
     scoreDisabled: true,
     transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true },
     card: { title: "回放中", lines: ["录音：小步舞曲_20261229_223512"].concat(PLAYBACK_LOCK_LINES), tone: "info" },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackPaused: mainState({
     playback: {
@@ -1253,7 +1233,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "停在 00:12，点「续播」继续，琴键和踏板保持当前状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackSeeking: mainState({
     playback: {
@@ -1275,7 +1255,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "松开后重建目标位置的音符与踏板状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   blur: mainState({
     keyStates: {},
@@ -1663,12 +1643,8 @@ const MAIN_STATES = {
     targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
     modeLine: "自动演奏",
     hint: "自动演奏：系统按曲谱原音高自动发声，你可以随时加花",
-    hintShort: "自动演奏中",
-    card: {
-      title: "自动演奏",
-      lines: ["系统按曲谱原音高和曲谱时间自动发声并高亮琴键", "音高不受左右手 12 键范围限制", "你可以同时按键加花，不影响曲谱进度和自动调度"],
-      tone: "info"
-    }
+    hintShort: "自动演奏中"
+    // 自动演奏不生成屏内提示卡：只保留左上信息行、目标行和第二排提示，下落音符不被遮挡。
   }),
 
   // 区间练习：以等待模式为基础，只判定所选小节区间内的目标组。
@@ -1682,12 +1658,8 @@ const MAIN_STATES = {
     progress: 0.05,
     timeText: "00:03 / 00:56",
     hint: "区间练习：只判定第 1–4 小节的目标组，弹完回到第 1 小节",
-    hintShort: "区间练习 1–4 小节",
-    card: {
-      title: "区间练习 第 1–4 小节",
-      lines: ["只有弹对当前目标组全部用户目标音才推进", "按错正常发声，但不前进", "弹完区间最后一组自动回到起始小节，轮与轮之间不倒计时"],
-      tone: "info"
-    }
+    hintShort: "区间练习 1–4 小节"
+    // 区间练习演奏中不生成屏内提示卡：区间范围写在目标行，轮数与回到起点写在信息行。
   }),
 
   // 区间练习回到起点：上一轮弹完区间最后一组，自动回到起始小节的目标起点。
@@ -1708,42 +1680,34 @@ const MAIN_STATES = {
     progress: 0.05,
     timeText: "00:03 / 00:56",
     hint: "区间练习：已回到第 1 小节，继续等待下一轮弹奏",
-    hintShort: "回到区间起点",
-    card: {
-      title: "已回到第 1 小节 · 第 2 轮",
-      lines: ["上一轮弹完区间最后一组", "自动回到起始小节的目标起点，继续等待弹奏", "循环不触发 3 秒倒计时"],
-      tone: "info"
-    }
+    hintShort: "回到区间起点"
+    // 循环回起点同样不出卡片：信息行写第 2 轮，目标行写回到区间起点。
   }),
 
   // 辅助功能弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹",
-    hintShort: "辅助功能 全部开启",
+    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹、自动按键力度",
+    hintShort: "辅助功能 五项全部开启",
     leftAuto: true,
     rightAuto: true,
-    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true },
+    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true, autoKeyVelocity: true },
     sustain: { mode: "hold", active: true },
     sustainHeld: true
   })
 };
 // 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
-// 底部辅助状态区的六组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
-// 第六组「超范围自动代弹」的状态文字放在提示位，窄窗口下只剩名称和指示灯，亮灭表达开关。
-function assistStatusItems(S) {
-  if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false, outOfScope: false };
-  const sustain = S.sustain || { mode: "off", active: false };
-  const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，其余辅助功能不在底部显示。
+// 回放期间这两项跟录音事件里的踏板和延音状态，手动踏板的提示文字改成「录音」。
+function statusBarItems(S) {
+  const replay = S.playbackLock === true;
+  const recorded = S.pedal || {};
+  const manualPedal = replay ? recorded.manualPedal === true : S.manualPedal === true;
+  const sustainHeld = replay ? recorded.sustainHeld === true : S.sustainHeld === true;
   return [
-    { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐音高", on: assist.transpose === true },
-    { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
-    { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
-    { label: "超范围自动代弹", hint: assist.outOfScope ? "开启" : "关闭", on: assist.outOfScope === true },
-    { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
+    { key: "pedal", label: "手动踏板 " + (manualPedal ? "已踩下" : "未踩下"), hint: replay ? "录音" : "空格", on: manualPedal },
+    { key: "sustainHeld", label: sustainHeld ? "延音保持中" : "延音未保持", hint: null, on: sustainHeld }
   ];
 }
 
@@ -1769,7 +1733,7 @@ function buildMain(page, name, w, h, stateName) {
     infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
     card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
   });
-  // 开始前的 3 秒倒计时：屏幕压暗，正中央显示大号数字 3、2、1。
+  // 开始前的 3 秒倒计时：屏幕压暗，正中央只显示大号数字 3、2、1，不带「即将开始」文字。
   // 倒计时期间曲谱时钟不推进、不做目标推进判定、不触发自动演奏发声；取消后不会误启动。
   if (S.countdown) {
     const midX = Math.round(M.keysW / 2);
@@ -1783,7 +1747,6 @@ function buildMain(page, name, w, h, stateName) {
     });
     ring(screen, { name: "CountdownRing", x: midX - 82, y: midY - 82, w: 164, h: 164, stroke: solid("#F3DC9A", 0.9), strokeWeight: 2 });
     text(screen, String(S.countdown), { x: midX - 74, middleY: midY, width: 148, align: "CENTER", size: 88, font: FONT.cjkBold, fill: solid(THEME_A.plateInk), name: "CountdownNumber" });
-    silk(screen, S.countdownNote || "即将开始", { x: midX - 120, y: midY + 82, width: 240, align: "CENTER", size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "CountdownNote" });
   }
 
   const barX = M.side;
@@ -1913,9 +1876,9 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "左手 " + leftRange + " · Q 降八度 E 升八度 · " + (S.leftAuto ? "自动对齐" : "手动") + overlapText, { x: M.side, y: rangeY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextLeft" });
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
-  // 底部辅助状态区：一行五组独立指示灯，不放踏板实体，也不承担开关操作。
+  // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: assistStatusItems(S) });
+  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: statusBarItems(S) });
   return holder;
 }
 // 默认键位画板：双手独立音区方案，标明 24 个音符键、左右手独立音区、黑键位置和 5 个保留控制键。
@@ -2295,11 +2258,12 @@ function recordProgress(parent, o) {
     effects: o.dim ? undefined : [shadow("DROP_SHADOW", "#000000", 0.7, 0, 3, 5)].concat(o.glow ? [shadow("DROP_SHADOW", "#FFB347", 0.8, 0, 0, 8)] : [])
   });
 }
-// 辅助功能配置弹窗：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
-// 四个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
+// 辅助功能配置弹窗：统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度。
+// 五个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
 // 所有辅助功能默认关闭；Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。
+// 自动按键力度开启后，手弹力度按谱面三级取音，并覆盖 Shift 轻弹与鼠标落点；底部状态栏仍只显示手动踏板和延音保持两项。
 
-const ASSIST_PANEL = { w: 620, h: 636 };
+const ASSIST_PANEL = { w: 620, h: 696 };
 
 // 开关型配置项的两个选项。延音模式用自己的三档。
 const ASSIST_ON_OFF = [
@@ -2311,17 +2275,33 @@ const ASSIST_ROWS = [
   { id: "transpose", title: "自动升降调", desc: "按曲谱目标音高调整左右手有效映射，实际发声与曲谱一致", options: ASSIST_ON_OFF },
   { id: "sustain", title: "延音模式", desc: "三档可选；手动空格可以叠加", options: SUSTAIN_MODES },
   { id: "black", title: "自动黑键", desc: "曲谱目标中的黑键由系统自动发声，用户只负责白键", options: ASSIST_ON_OFF },
-  { id: "outOfScope", title: "超范围自动代弹", desc: "关闭时另一只手补位与满载兜底；开启后直接自动代弹。", options: ASSIST_ON_OFF }
+  { id: "outOfScope", title: "超范围自动代弹", desc: "关闭时另一只手补位与满载兜底；开启后直接自动代弹。", options: ASSIST_ON_OFF },
+  { id: "autoKeyVelocity", title: "自动按键力度", desc: "开启后手弹力度按谱面三级取音，覆盖 Shift 与鼠标落点", options: ASSIST_ON_OFF }
 ];
 
-// 四项全部开启时各自的选中值。
-const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on", outOfScope: "on" };
+// 五项全部开启时各自的选中值。
+const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on", outOfScope: "on", autoKeyVelocity: "on" };
 
-// select 尺寸。四行统一宽度，展开的菜单与 select 等宽。
+// select 尺寸。五行统一宽度，展开的菜单与 select 等宽。
 const ASSIST_SELECT_W = 168;
 const ASSIST_SELECT_H = 36;
 
-// variant 为 "allOn" 时四项全部开启；"sustainOpen" 时延音模式的 select 展开；否则四项全部关闭。
+// 行高 76、行距 88 沿用旧版，面板高度按新增的一行自然扩展。
+// 说明区从第五行下方开始，行距 22，保证 1024×720 下面板和「完成」按钮都完整可见。
+const ASSIST_ROW_H = 76;
+const ASSIST_ROW_PITCH = 88;
+const ASSIST_NOTE_Y = 440;
+const ASSIST_NOTE_PITCH = 22;
+
+// 面板底部说明。三级取音占两行，其余规则各占一行。
+const ASSIST_NOTES = [
+  "五个配置项各用一个独立 select，互不影响组合开启；手动操作不改变选中项。",
+  "自动按键力度开启后覆盖 Shift 轻弹与鼠标落点，手弹按三级取音：",
+  "当前目标组同音 → 当前时间窗同音（重叠取最近开始）→ 80 兜底。",
+  "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。"
+];
+
+// variant 为 "allOn" 时五项全部开启；"sustainOpen" 时延音模式的 select 展开；否则五项全部关闭。
 function buildAssistPanel(page, name, w, h, variant) {
   const allOn = variant === "allOn";
   const openSustain = variant === "sustainOpen";
@@ -2329,13 +2309,13 @@ function buildAssistPanel(page, name, w, h, variant) {
   const m = modalPanel(holder, {
     theme: THEME_A, frameW: w, frameH: h, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h,
     title: "辅助功能",
-    subtitle: "统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；默认全部关闭，手动操作不会改变选中项。"
+    subtitle: "统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度；默认全部关闭。"
   });
   const panel = m.panel;
   const rowW = ASSIST_PANEL.w - 64;
   ASSIST_ROWS.forEach(function (row, i) {
-    const y = m.contentY + i * 88;
-    const rowNode = panelRow(panel, { name: row.id, x: 32, y: y, w: rowW, h: 76 });
+    const y = m.contentY + i * ASSIST_ROW_PITCH;
+    const rowNode = panelRow(panel, { name: row.id, x: 32, y: y, w: rowW, h: ASSIST_ROW_H });
     text(rowNode, row.title, { x: 16, y: 14, size: 14, font: FONT.cjkMedium, fill: solid(THEME_A.silk), name: "AssistTitle/" + row.id });
     text(rowNode, row.desc, { x: 16, y: 40, size: 12, font: FONT.cjk, fill: solid(THEME_A.silk), name: "AssistDesc/" + row.id });
     selectBox(rowNode, {
@@ -2348,17 +2328,17 @@ function buildAssistPanel(page, name, w, h, variant) {
   if (openSustain) {
     const row = ASSIST_ROWS[1];
     selectMenu(panel, {
-      name: row.id, x: 32 + rowW - 16 - ASSIST_SELECT_W, y: m.contentY + 88 + 20 + ASSIST_SELECT_H + 4,
+      name: row.id, x: 32 + rowW - 16 - ASSIST_SELECT_W, y: m.contentY + ASSIST_ROW_PITCH + 20 + ASSIST_SELECT_H + 4,
       w: ASSIST_SELECT_W, itemH: 32, options: row.options, value: row.options[0].id, theme: THEME_A
     });
   }
-  silk(panel, "四个配置项各用一个独立 select，每个只控制对应功能，不影响其他辅助功能的组合开启。", { x: 32, y: m.contentY + 352, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "超范围自动代弹关闭时，超出的目标音改由另一只手的空闲键补位；另一只手也满载时由系统自动发声。", { x: 32, y: m.contentY + 376, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。", { x: 32, y: m.contentY + 400, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。", { x: 32, y: m.contentY + 424, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  ASSIST_NOTES.forEach(function (note, i) {
+    silk(panel, note, { x: 32, y: m.contentY + ASSIST_NOTE_Y + i * ASSIST_NOTE_PITCH, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  });
   panelFooter(panel, { theme: THEME_A, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h, secondary: [], primary: "完成" });
   return holder;
-}// 区间练习设置弹窗：选择起始小节和结束小节，只练习并判定区间内的目标组。
+}
+// 区间练习设置弹窗：选择起始小节和结束小节，只练习并判定区间内的目标组。
 // 区间限制在曲谱实际小节范围内，超出范围的选项不出现；起始大于结束时结束小节自动收敛为起始小节，收敛后只给说明提示，不做报错。
 // 弹完区间最后一组后自动回到起始小节的目标起点，轮与轮之间不触发 3 秒倒计时。
 
@@ -3341,7 +3321,7 @@ const CONDITIONS = {
   C7: { w: 560, h: 150, title: "条件：自动升降调目标音高", lines: ["左右手分别计算，互不影响", "按目标音高对齐有效映射", "不改写曲谱音高和自定义映射", "未加载曲谱时不执行"] },
   C8: { w: 560, h: 150, title: "条件：延音模式", lines: ["关闭时不自动延音", "持续延音一直保持", "曲谱延音按音符时间和停顿判断", "手动空格叠加，不关闭延音模式"] },
   C9: { w: 560, h: 150, title: "条件：自动黑键目标", lines: ["只接管曲谱目标中的黑键", "混合和弦只等待剩余白键", "纯黑键目标由系统完成后推进", "未加载曲谱时不执行"] },
-  C10: { w: 560, h: 170, title: "条件：辅助功能", lines: ["所有辅助功能默认关闭", "四个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射", "超范围时另一只手补位，不暂停跟弹"] },
+  C10: { w: 560, h: 170, title: "条件：辅助功能", lines: ["所有辅助功能默认关闭", "五个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射", "超范围时另一只手补位，不暂停跟弹", "底部只显示手动踏板和延音保持两项"] },
   C11: { w: 560, h: 170, title: "条件：开始前 3 秒倒计时", lines: ["播放、继续、重新开始都先倒数", "倒计时期间曲谱不推进、不自动发声", "暂停、停止、切换模式或移除曲谱会取消", "取消后不会误启动", "区间循环不倒计时"] },
   C12: { w: 560, h: 170, title: "条件：区间练习范围", lines: ["起始小节不大于结束小节", "限制在曲谱实际小节范围内", "越界自动收敛并提示", "弹完最后一组回到起始小节", "练习中视为非空闲，回放入口禁用"] }
 };
@@ -3654,16 +3634,16 @@ const CANVAS_PARTS = [
   {
     id: "P13",
     title: "Part 13 辅助功能配置",
-    sub: "辅助功能入口在录音记录右侧，统一管理自动升降调、延音模式、自动黑键和超范围自动代弹；四个配置项各用一个独立 select，所有辅助功能默认关闭，下方显示独立状态指示灯。",
+    sub: "辅助功能入口在录音记录右侧，统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度；五个配置项各用一个独立 select，所有辅助功能默认关闭，底部状态栏只显示手动踏板和延音保持两项。",
     rows: [
       {
         id: "P13R1",
         title: "小组 13-1 辅助功能弹窗",
         items: [
           { cond: "C10" },
-          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助功能打开，默认四项全部关闭。" },
+          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助功能打开，默认五项全部关闭。" },
           { frame: "A-55-辅助模式配置-1024", note: "同一面板在 1024×720 最小窗口下的版本。" },
-          { frame: "A-56-辅助模式全部开启", note: "静态状态：四项全部开启，下方指示灯同步点亮。" },
+          { frame: "A-56-辅助模式全部开启", note: "静态状态：五项全部开启；底部状态栏仍只显示手动踏板和延音保持两项。" },
           { frame: "A-58-辅助模式延音下拉展开", note: "延音模式 select 展开：三个选项完整展示，菜单不超出弹窗。" }
         ]
       }
@@ -4360,7 +4340,7 @@ Object.keys(MAIN_STATES).forEach((name) => {
     recordDisabled: s.recordDisabled === true,
     playbackLock: s.playbackLock === true,
     keyStates: s.keyStates,
-    assistItems: assistStatusItems(s),
+    statusItems: statusBarItems(s),
     scoreDisabled: s.scoreDisabled,
     scoreLoaded: s.scoreLoaded !== false,
     removeDisabled: s.scoreLoaded === false || s.recording === true || s.playbackLock === true,
