@@ -459,7 +459,8 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
     }
   }, [commitInputAdvance, getActiveGroupsNow]);
 
-  // 自由与自动演奏走曲谱时钟；倒计时或暂停时 session.status 非 Playing 且 phase 非 ScorePlaying，不会推进。
+  // 自由与自动演奏走曲谱时钟：传输状态以 session.status 为准。appState.phase 在录制中为 LiveRecording、
+  // 保存录音后回 IdleWithScore，不代表曲谱暂停；只需额外排除倒计时与录音回放。
   const lastTickTimeRef = useRef<number | null>(null);
   const lastSyncMsRef = useRef(0);
   useEffect(() => {
@@ -473,7 +474,8 @@ export function useScoreController(params: ScoreControllerParams): ScoreControll
       if (
         cur.status === ScoreTransportStatus.Playing
         && usesScoreClock(cur.mode)
-        && appStateRef.current.phase === AppPhase.ScorePlaying
+        && appStateRef.current.phase !== AppPhase.ScoreCountdown
+        && !appStateRef.current.replayActive
       ) {
         const next = advanceScoreClock(cur, getActiveGroupsNow(), delta);
         if (next.status === ScoreTransportStatus.Stopped) {

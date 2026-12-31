@@ -69,6 +69,8 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
   const canAssist = scoreLoaded && !replayActive;
   const countdownActive = score.appState.phase === AppPhase.ScoreCountdown;
   const isPlayingStatus = score.session.status === ScoreTransportStatus.Playing;
+  // 渲染时读取当前活动录制器：同一录制期间对象引用稳定，建立新录制器时引用变化一次。
+  const activeRecorder = params.getActiveRecorder();
 
   const timedNoteById = useMemo(
     () => new Map(score.timedNotes.map((note) => [note.id, note])),
@@ -220,6 +222,17 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
     resetAutoTracking();
     activeSessionRunIdRef.current = score.sessionRunId;
   }, [score.sessionRunId, replayActive, countdownActive, isPlayingStatus, cancelAllScheduledAuto, resetAutoTracking]);
+
+  // 「先播放再录制」接线：开始播放后才建立活动录制器时，此前 horizon 内自动音已排进 idle recorder 并记入 launched。
+  // 新录制器出现时取消 idle 等旧会话的未来声音，并清 launched/active/wait，下一帧用活动录制器重排当前 horizon。
+  // 仅对非空录制器执行，覆盖每次新录制；停止录制变为 null 时不清理，避免破坏停止录制结果。同一录制内不会重复取消。
+  useEffect(() => {
+    if (activeRecorder === null) {
+      return;
+    }
+    cancelAllScheduledAuto(paramsRef.current.clockNow());
+    resetAutoTracking();
+  }, [activeRecorder, cancelAllScheduledAuto, resetAutoTracking]);
 
   // 卸载时取消全部已排程自动音符并释放缓存引用。
   useEffect(() => () => {
