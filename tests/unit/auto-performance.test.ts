@@ -31,6 +31,7 @@ function context(overrides: Partial<AssistContext> = {}): AssistContext {
       sustainMode: "off" as AssistContext["config"]["sustainMode"],
       autoBlackKey: true,
       autoOutOfScope: true,
+      autoKeyVelocity: false,
     },
     mapping: createDefaultSavedMapping(),
     followMode: FollowMode.Auto,
@@ -48,17 +49,17 @@ describe("自动演奏优先认领与力度保留", () => {
 
     const actions = buildAutoPerformanceActions(notes);
     expect(actions.map((a) => [a.noteId, a.start, a.end, a.velocity, a.reason])).toEqual([
-      [1, 0, 0.4, 55, AutoNoteReason.AutoPerformance],
+      [1, 0, 0.4, 80, AutoNoteReason.AutoPerformance],
       [2, 0, 0.9, 111, AutoNoteReason.AutoPerformance],
-      [3, 1, 1.3, 33, AutoNoteReason.AutoPerformance],
+      [3, 1, 1.3, 80, AutoNoteReason.AutoPerformance],
     ]);
     expect(actions.every((a) => a.clock === AutoNoteClock.Score)).toBe(true);
 
     const scheduled = scheduleAutoNotes({ autoNotes: actions, sessionRunId: 7, audioNow: 10, scoreNow: 0 });
     expect(scheduled.scheduled.map((s) => [s.startAt, s.endAt, s.velocity, s.sessionRunId])).toEqual([
-      [10, 10.4, 55, 7],
+      [10, 10.4, 80, 7],
       [10, 10.9, 111, 7],
-      [11, 11.3, 33, 7],
+      [11, 11.3, 80, 7],
     ]);
   });
 
@@ -74,7 +75,8 @@ describe("自动演奏优先认领与力度保留", () => {
       AutoNoteReason.AutoPerformance,
     ]);
     expect(plan.autoNotes.map((a) => a.pitch)).toEqual([61, 108, 21]);
-    expect(plan.autoNotes.map((a) => a.velocity)).toEqual([55, 111, 33]);
+    expect(plan.autoNotes.map((a) => a.velocity)).toEqual([80, 111, 80]);
+    expect(plan.autoNotes.every((a) => a.velocity >= 80)).toBe(true);
     expect(plan.userKeys).toEqual([]);
     expect(plan.requiredNoteIds).toEqual([]);
     expect(plan.alignment.right).toBeGreaterThan(0);
@@ -84,7 +86,7 @@ describe("自动演奏优先认领与力度保留", () => {
       const target = targetById.get(action.noteId);
       expect(action.start).toBe(target?.start);
       expect(action.end).toBe(target?.end);
-      expect(action.velocity).toBe(target?.velocity);
+      expect(action.velocity).toBe(Math.max(target?.velocity ?? 0, 80));
     }
   });
 

@@ -25,6 +25,18 @@ export const MAX_RECORD_NAME_LENGTH = 40;
 export const MAX_RECORD_PREFIX_LENGTH = 24;
 export const TIME_SUFFIX_LENGTH = 16;
 
+// 力度体系常量：自动演奏下限、键盘三档、鼠标落点区间与曲谱时间窗容差。
+export const AUTO_PERFORMANCE_MIN_VELOCITY = 80;
+export const KEY_SOFT_VELOCITY = 60;
+export const KEY_BASE_VELOCITY = 80;
+export const KEY_ACCENT_VELOCITY = 115;
+export const POINTER_MIN_VELOCITY = 50;
+export const POINTER_MAX_VELOCITY = 115;
+export const SCORE_VELOCITY_TIME_EPSILON = 1e-4;
+
+export const SHIFT_LEFT_CODE = "ShiftLeft";
+export const SHIFT_RIGHT_CODE = "ShiftRight";
+
 export const BLACK_KEY_PITCH_CLASSES: ReadonlySet<number> = new Set([1, 3, 6, 8, 10]);
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 

@@ -1,10 +1,29 @@
-// 鼠标与触控笔输入：按指针编号跟踪按下与释放，支持移出琴键后抬起。
+import { KEY_BASE_VELOCITY, POINTER_MAX_VELOCITY, POINTER_MIN_VELOCITY } from "../core/index.ts";
+
+// 鼠标与触控笔输入：按指针编号跟踪按下与释放，落点越靠下力度越强，按该键自身 rect 计算。
+
+export interface PointerNoteOnEvent {
+  readonly pitch: number;
+  readonly velocity: number;
+}
 
 export interface PointerInputParams {
   readonly container: HTMLElement;
-  readonly onNoteOn: (pitch: number) => void;
+  readonly onNoteOn: (event: PointerNoteOnEvent) => void;
   readonly onNoteOff: (pitch: number) => void;
   readonly pitchAttribute?: string;
+}
+
+/** 按 key rect 的 clientY 比例换算 50–115，height<=0 时回退基准力度 80。 */
+export function resolvePointerVelocity(
+  clientY: number,
+  rect: { readonly top: number; readonly height: number },
+): number {
+  if (!(rect.height > 0)) {
+    return KEY_BASE_VELOCITY;
+  }
+  const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+  return Math.round(POINTER_MIN_VELOCITY + ratio * (POINTER_MAX_VELOCITY - POINTER_MIN_VELOCITY));
 }
 
 export class PointerInputController {
@@ -24,11 +43,15 @@ export class PointerInputController {
     if (!Number.isInteger(pitch)) {
       return;
     }
+    const velocity = resolvePointerVelocity(
+      pointerEvent.clientY,
+      keyElement.getBoundingClientRect(),
+    );
     this.activePointers.set(pointerEvent.pointerId, pitch);
     if (this.params.container.setPointerCapture) {
       this.params.container.setPointerCapture(pointerEvent.pointerId);
     }
-    this.params.onNoteOn(pitch);
+    this.params.onNoteOn({ pitch, velocity });
   };
 
   private readonly handlePointerUp = (event: Event): void => {

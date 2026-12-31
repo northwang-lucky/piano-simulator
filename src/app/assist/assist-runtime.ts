@@ -1,4 +1,5 @@
 import {
+  AUTO_PERFORMANCE_MIN_VELOCITY,
   computeAutoAlignOffset,
   computeEffectiveSustain,
   Hand,
@@ -32,6 +33,8 @@ export interface AssistConfig {
   readonly sustainMode: SustainMode;
   readonly autoBlackKey: boolean;
   readonly autoOutOfScope: boolean;
+  /** 自动按键力度：开启后手弹按曲谱力度三级取音，默认关闭且仅保存在内存 */
+  readonly autoKeyVelocity: boolean;
 }
 
 export const DEFAULT_ASSIST_CONFIG: AssistConfig = {
@@ -39,6 +42,7 @@ export const DEFAULT_ASSIST_CONFIG: AssistConfig = {
   sustainMode: SustainMode.Off,
   autoBlackKey: false,
   autoOutOfScope: false,
+  autoKeyVelocity: false,
 };
 
 export interface AssistContext {
@@ -130,7 +134,7 @@ export function buildAutoPerformanceActions(notes: readonly TimedScoreNote[]): A
     hand: note.hand,
     start: note.start,
     end: note.end,
-    velocity: note.velocity,
+    velocity: Math.max(note.velocity, AUTO_PERFORMANCE_MIN_VELOCITY),
     clock: AutoNoteClock.Score,
     reason: AutoNoteReason.AutoPerformance,
   }));
@@ -150,22 +154,20 @@ export function planAssistedTargets(
       requiredNoteIds: targets.map((t) => t.id),
     };
   }
-  // 自动演奏优先认领全部曲谱目标，自动黑键、补位与代弹不再重复认领。
+  // 自动演奏优先认领全部曲谱目标，复用统一动作生成，不再重复一份逻辑。
   if (context.followMode === FollowMode.Auto && context.scoreLoaded) {
-    const autoNotes: AutoNoteAction[] = targets.map((target) => ({
-      noteId: target.id,
+    const timedNotes: TimedScoreNote[] = targets.map((target) => ({
+      id: target.id,
       pitch: target.pitch,
       hand: target.hand,
       start: target.start,
       end: target.end,
       velocity: target.velocity,
-      clock: AutoNoteClock.Score,
-      reason: AutoNoteReason.AutoPerformance,
     }));
     return {
       alignment,
       userKeys: [],
-      autoNotes,
+      autoNotes: buildAutoPerformanceActions(timedNotes),
       requiredNoteIds: [],
     };
   }
