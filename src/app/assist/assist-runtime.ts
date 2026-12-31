@@ -9,12 +9,14 @@ import {
   type SavedMapping,
   type TargetNote,
 } from "../../core/index.ts";
-import { FollowMode } from "../state/state.ts";
+import { FollowMode, isWaitDrivenMode } from "../state/state.ts";
+import type { TimedScoreNote } from "../score/score-session.ts";
 
 // 辅助功能组合规则：自动升降调、曲谱延音、自动黑键与超范围补位/代弹。
 // 全部为纯 TypeScript，不直接操作 DOM、React 或 Web Audio。
 
 export enum AutoNoteReason {
+  AutoPerformance = "autoPerformance",
   AutoBlackKey = "autoBlackKey",
   AutoReplace = "autoReplace",
   Fallback = "fallback",
@@ -67,6 +69,8 @@ export interface AssistPlanResult {
 }
 
 export interface AutoNoteSchedule {
+  /** 自动发声所属会话编号，取消调度时按此编号失效 */
+  readonly sessionRunId: number;
   readonly noteId: number;
   readonly pitch: number;
   readonly velocity: number;
@@ -77,9 +81,11 @@ export interface AutoNoteSchedule {
 
 export interface ScheduleAutoNotesParams {
   readonly autoNotes: readonly AutoNoteAction[];
+  /** 自动发声所属会话编号 */
+  readonly sessionRunId: number;
   /** 实际音频时钟当前秒值 */
   readonly audioNow: number;
-  /** 当前曲谱时钟秒值，用于自由跟弹的曲谱时间换算 */
+  /** 当前曲谱时钟秒值，用于曲谱时钟模式的换算 */
   readonly scoreNow: number;
 }
 
@@ -116,13 +122,27 @@ export function computeAssistAlignment(
   };
 }
 
+/** 自动演奏直接按逐音 start、end、velocity 生成动作，不受映射与 12 键范围限制。 */
+export function buildAutoPerformanceActions(notes: readonly TimedScoreNote[]): AutoNoteAction[] {
+  return notes.map((note) => ({
+    noteId: note.id,
+    pitch: note.pitch,
+    hand: note.hand,
+    start: note.start,
+    end: note.end,
+    velocity: note.velocity,
+    clock: AutoNoteClock.Score,
+    reason: AutoNoteReason.AutoPerformance,
+  }));
+}
+
 /** 自动黑键优先认领，剩余超范围音再补位或代弹；同一目标编号只出现一次。 */
 export function planAssistedTargets(
   targets: readonly TargetNote[],
   context: AssistContext,
 ): AssistPlanResult {
   const alignment = computeAssistAlignment(targets, context);
-  if (context.replayActive) {
+  if (context.replayActive || !context.scoreLoaded) {
     return {
       alignment: NO_ALIGNMENT,
       userKeys: [],
@@ -130,7 +150,27 @@ export function planAssistedTargets(
       requiredNoteIds: targets.map((t) => t.id),
     };
   }
-  const clock = context.followMode === FollowMode.Wait ? AutoNoteClock.Audio : AutoNoteClock.Score;
+  // 自动演奏优先认领全部曲谱目标，自动黑键、补位与代弹不再重复认领。
+  if (context.followMode === FollowMode.Auto && context.scoreLoaded) {
+    const autoNotes: AutoNoteAction[] = targets.map((target) => ({
+      noteId: target.id,
+      pitch: target.pitch,
+      hand: target.hand,
+      start: target.start,
+      end: target.end,
+      velocity: target.velocity,
+      clock: AutoNoteClock.Score,
+      reason: AutoNoteReason.AutoPerformance,
+    }));
+    return {
+      alignment,
+      userKeys: [],
+      autoNotes,
+      requiredNoteIds: [],
+    };
+  }
+
+  const clock = isWaitDrivenMode(context.followMode) ? AutoNoteClock.Audio : AutoNoteClock.Score;
   const claimed = new Set<number>();
   const autoNotes: AutoNoteAction[] = [];
   const targetById = new Map(targets.map((t) => [t.id, t]));
@@ -183,7 +223,7 @@ export function planAssistedTargets(
   };
 }
 
-/** 自由跟弹用曲谱时钟换算音频时间；等待模式用实际音频时钟按谱面时值计时。 */
+/** 曲谱时钟模式按曲谱时间换算音频时间；等待类模式用实际音频时钟按谱面时值计时。 */
 export function scheduleAutoNotes(params: ScheduleAutoNotesParams): ScheduleAutoNotesResult {
   const { autoNotes, audioNow, scoreNow } = params;
   const scheduled: AutoNoteSchedule[] = autoNotes.map((note) => {
@@ -192,6 +232,7 @@ export function scheduleAutoNotes(params: ScheduleAutoNotesParams): ScheduleAuto
       : audioNow + (note.start - scoreNow);
     const duration = Math.max(0, note.end - note.start);
     return {
+      sessionRunId: params.sessionRunId,
       noteId: note.noteId,
       pitch: note.pitch,
       velocity: note.velocity,

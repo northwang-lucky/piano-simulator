@@ -27,6 +27,14 @@ export interface NoteOffParams {
   readonly when?: number;
 }
 
+export interface ScheduleAutoNoteParams {
+  readonly pitch: number;
+  readonly velocity: number;
+  readonly noteId: number;
+  readonly startAt: number;
+  readonly endAt: number;
+}
+
 const RETRIGGER_CROSSFADE_SECONDS = 0.02;
 
 export class PianoAudioEngine {
@@ -37,6 +45,7 @@ export class PianoAudioEngine {
   private readonly releaseTailSeconds: number;
   private readonly crossfadeSeconds: number;
   private readonly voices: PianoVoice[] = [];
+  private readonly scheduledAutoNotes = new Map<number, { readonly voice: PianoVoice; readonly endAt: number }>();
   private pedalDown = false;
 
   constructor(params: PianoAudioEngineParams) {
@@ -104,6 +113,50 @@ export class PianoAudioEngine {
         this.removeVoice(voice);
       }
     }
+  }
+
+  /** 登记自动音符的未来开与关，保持 voice 可取消直到自然结束。 */
+  scheduleAutoNote(params: ScheduleAutoNoteParams): PianoVoice | null {
+    this.pruneScheduledAutoNotes(this.context.currentTime);
+    const voice = this.noteOn({
+      pitch: params.pitch,
+      velocity: params.velocity,
+      noteId: params.noteId,
+      when: params.startAt,
+    });
+    if (voice === null) {
+      return null;
+    }
+    voice.scheduleRelease(params.endAt, this.releaseTailSeconds);
+    this.scheduledAutoNotes.set(params.noteId, { voice, endAt: params.endAt });
+    return voice;
+  }
+
+  /** 清理已自然结束的预约自动音符。 */
+  pruneScheduledAutoNotes(now: number): void {
+    for (const [noteId, entry] of [...this.scheduledAutoNotes]) {
+      if (entry.endAt + this.releaseTailSeconds <= now) {
+        this.scheduledAutoNotes.delete(noteId);
+        this.removeVoice(entry.voice);
+      }
+    }
+  }
+
+  /** 按 noteId 集合取消未来自动音符并释放已启动的 voice，返回受影响数量。 */
+  cancelScheduledNotes(noteIds: ReadonlySet<number>, when?: number): number {
+    const time = when ?? this.context.currentTime;
+    this.pruneScheduledAutoNotes(time);
+    let count = 0;
+    for (const [noteId, entry] of [...this.scheduledAutoNotes]) {
+      if (!noteIds.has(noteId)) {
+        continue;
+      }
+      entry.voice.cancelAt(time);
+      this.removeVoice(entry.voice);
+      this.scheduledAutoNotes.delete(noteId);
+      count += 1;
+    }
+    return count;
   }
 
   releaseAll(when?: number): void {

@@ -1,12 +1,13 @@
 import type { Hand } from "../../core/index.ts";
-import { FollowMode } from "../state/state.ts";
+import { FollowMode, isWaitDrivenMode, usesScoreClock } from "../state/state.ts";
 
-// 曲谱跟弹与等待模式的纯逻辑：时钟推进与按键判定分离，界面只消费输出。
+// 曲谱跟弹、自动演奏与等待类模式的纯逻辑：时钟推进与按键判定分离，界面只消费输出。
 
 export interface ScoreTargetNote {
   readonly id: number;
   readonly pitch: number;
   readonly hand: Hand;
+  readonly velocity: number;
 }
 
 export interface TimedScoreNote extends ScoreTargetNote {
@@ -51,29 +52,37 @@ export interface ScoreInputResult {
 
 const START_EPSILON = 1e-6;
 
+/** 按开始时间分组，逐音保留 velocity，供自动演奏直接使用原力度。 */
 export function buildTargetGroups(notes: readonly TimedScoreNote[]): ScoreTargetGroup[] {
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.id - b.id);
   const groups: ScoreTargetGroup[] = [];
   for (const note of sorted) {
     const last = groups.at(-1);
+    const target: ScoreTargetNote = {
+      id: note.id,
+      pitch: note.pitch,
+      hand: note.hand,
+      velocity: note.velocity,
+    };
     if (last !== undefined && Math.abs(last.start - note.start) <= START_EPSILON) {
       groups[groups.length - 1] = {
         ...last,
         end: Math.max(last.end, note.end),
-        notes: [...last.notes, { id: note.id, pitch: note.pitch, hand: note.hand }],
+        notes: [...last.notes, target],
       };
     } else {
       groups.push({
         index: groups.length,
         start: note.start,
         end: note.end,
-        notes: [{ id: note.id, pitch: note.pitch, hand: note.hand }],
+        notes: [target],
       });
     }
   }
   return groups;
 }
 
+/** 停止态位置固定为 0，即使首音符开始时间大于 0。 */
 export function createScoreSession(
   groups: readonly ScoreTargetGroup[],
   mode: FollowMode = FollowMode.Free,
@@ -81,7 +90,7 @@ export function createScoreSession(
   return {
     status: ScoreTransportStatus.Stopped,
     mode,
-    position: groups[0]?.start ?? 0,
+    position: 0,
     targetIndex: 0,
     targetCount: groups.length,
   };
@@ -121,13 +130,13 @@ export function getCurrentTargetGroup(
   return groups[session.targetIndex] ?? null;
 }
 
-/** 自由跟弹按曲谱时钟推进；等待模式在等待期间不推进曲谱时间。 */
+/** 自由跟弹与自动演奏按曲谱时钟推进；等待类模式不随时钟推进。 */
 export function advanceScoreClock(
   session: ScoreSessionState,
   groups: readonly ScoreTargetGroup[],
   deltaSeconds: number,
 ): ScoreSessionState {
-  if (session.status !== ScoreTransportStatus.Playing || session.mode === FollowMode.Wait) {
+  if (session.status !== ScoreTransportStatus.Playing || !usesScoreClock(session.mode)) {
     return session;
   }
   const next = session.position + Math.max(0, deltaSeconds);
@@ -149,7 +158,7 @@ export function advanceScoreClock(
   return { ...session, position: next, targetIndex: index };
 }
 
-/** 等待模式按键判定：按错正常发声但不推进；完成当前目标后推进到下一组。 */
+/** 等待模式与区间练习按键判定：按错正常发声但不推进；完成当前目标后推进到下一组。 */
 export function applyScoreInput(
   session: ScoreSessionState,
   groups: readonly ScoreTargetGroup[],
@@ -157,7 +166,7 @@ export function applyScoreInput(
   options: ScoreInputOptions = {},
 ): ScoreInputResult {
   const group = groups[session.targetIndex];
-  if (session.status !== ScoreTransportStatus.Playing || session.mode !== FollowMode.Wait || group === undefined) {
+  if (session.status !== ScoreTransportStatus.Playing || !isWaitDrivenMode(session.mode) || group === undefined) {
     return { advanced: false, wrongPitch: false, completedGroupIndex: null, finished: false };
   }
   const pressed = new Set(pressedPitches);

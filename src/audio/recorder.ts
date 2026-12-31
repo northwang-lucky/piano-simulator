@@ -92,6 +92,33 @@ export class EventRecorder {
     this.pushAt({ type: EventType.NoteOff, pitch, velocity: 0, noteId }, time);
   }
 
+  /** 取消会话时清除未来自动音符事件，保留取消时刻之前已经真实发声的事件。 */
+  discardScheduledNoteEvents(noteIds: ReadonlySet<number>, fromTime: number): void {
+    this.events = this.events.filter((event) => {
+      if (
+        (event.type === EventType.NoteOn || event.type === EventType.NoteOff)
+        && event.noteId !== undefined
+        && noteIds.has(event.noteId)
+      ) {
+        return event.time <= fromTime;
+      }
+      return true;
+    });
+  }
+
+  /** 已启动的自动 voice 被提前释放时补记释放点，避免记录里出现悬空音符。 */
+  recordNoteOffAtIfAbsent(pitch: number, noteId: number, time: number): void {
+    if (!this.active) {
+      return;
+    }
+    const hasOff = this.events.some(
+      (event) => event.type === EventType.NoteOff && event.noteId === noteId,
+    );
+    if (!hasOff) {
+      this.recordNoteOffAt(pitch, noteId, time);
+    }
+  }
+
   recordPedalAt(down: boolean, time: number): void {
     if (!this.active || down === this.pedalDown) {
       return;

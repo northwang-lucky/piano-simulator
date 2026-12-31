@@ -78,7 +78,7 @@ describe("辅助功能组合规则与去重", () => {
     expect(on.autoNotes.map((a) => a.reason)).toEqual(["autoReplace", "autoReplace"]);
     expect(on.requiredNoteIds).toEqual([]);
 
-    const scheduled = scheduleAutoNotes({ autoNotes: on.autoNotes, audioNow: 10, scoreNow: 0 });
+    const scheduled = scheduleAutoNotes({ autoNotes: on.autoNotes, sessionRunId: 1, audioNow: 10, scoreNow: 0 });
     expect(scheduled.scheduled[0]?.startAt).toBe(10);
     expect(scheduled.scheduled[0]?.endAt).toBe(10.5);
     expect(scheduled.autoAdvanceAt).toBe(10.5);
@@ -101,8 +101,8 @@ describe("辅助功能组合规则与去重", () => {
     expect(free.autoNotes[0]?.clock).toBe("score");
     expect(wait.autoNotes[0]?.clock).toBe("audio");
 
-    const freeScheduled = scheduleAutoNotes({ autoNotes: free.autoNotes, audioNow: 10, scoreNow: 1 });
-    const waitScheduled = scheduleAutoNotes({ autoNotes: wait.autoNotes, audioNow: 10, scoreNow: 1 });
+    const freeScheduled = scheduleAutoNotes({ autoNotes: free.autoNotes, sessionRunId: 2, audioNow: 10, scoreNow: 1 });
+    const waitScheduled = scheduleAutoNotes({ autoNotes: wait.autoNotes, sessionRunId: 3, audioNow: 10, scoreNow: 1 });
     expect(freeScheduled.scheduled[0]?.startAt).toBeCloseTo(11);
     expect(freeScheduled.scheduled[0]?.endAt).toBeCloseTo(11.75);
     expect(waitScheduled.scheduled[0]?.startAt).toBe(10);
@@ -200,13 +200,17 @@ describe("自动事件按实际音频时钟写入录制", () => {
 
     const engineCalls: string[] = [];
     const fakeEngine = {
-      noteOn: (p: { pitch: number; noteId: number; when: number }) => engineCalls.push(`on:${p.pitch}:${p.noteId}:${p.when}`),
-      noteOff: (p: { pitch: number; noteId: number; when: number }) => engineCalls.push(`off:${p.pitch}:${p.noteId}:${p.when}`),
+      scheduleAutoNote: (p: { pitch: number; noteId: number; startAt: number; endAt: number }) => {
+        engineCalls.push(`on:${p.pitch}:${p.noteId}:${p.startAt}`);
+        engineCalls.push(`off:${p.pitch}:${p.noteId}:${p.endAt}`);
+      },
+      cancelScheduledNotes: () => 0,
       setPedal: (down: boolean, when: number) => engineCalls.push(`pedal:${down}:${when}`),
     };
     const scheduler = new AssistAudioScheduler({ engine: fakeEngine as never, recorder });
     scheduler.playAutoNotes({
       schedules: [{
+        sessionRunId: 4,
         noteId: 7,
         pitch: 61,
         velocity: 80,

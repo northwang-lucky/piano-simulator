@@ -29,6 +29,7 @@ export class PianoVoice {
 
   private readonly peakGain: number;
   private stopped = false;
+  private cancelDisabled = false;
 
   constructor(
     private readonly context: BaseAudioContext,
@@ -66,6 +67,7 @@ export class PianoVoice {
       return;
     }
     this.stopped = true;
+    this.cancelDisabled = true;
     this.releasedAt = when;
     const gainParam = this.gain.gain;
     gainParam.cancelScheduledValues(when);
@@ -79,9 +81,44 @@ export class PianoVoice {
       return;
     }
     this.stopped = true;
+    this.cancelDisabled = true;
     this.releasedAt = when;
     const gainParam = this.gain.gain;
     gainParam.cancelScheduledValues(when);
+    gainParam.setValueAtTime(this.peakGain * SUSTAIN_LEVEL_RATIO, when);
+    gainParam.linearRampToValueAtTime(0, when + fadeSeconds);
+    this.source.stop(when + fadeSeconds);
+  }
+
+  /** 预约未来的释放时刻，仍允许会话取消提前止住。 */
+  scheduleRelease(when: number, releaseSeconds = RELEASE_TAIL_SECONDS): void {
+    if (this.stopped) {
+      return;
+    }
+    this.stopped = true;
+    this.releasedAt = when;
+    const gainParam = this.gain.gain;
+    gainParam.cancelScheduledValues(when);
+    gainParam.setValueAtTime(this.peakGain * SUSTAIN_LEVEL_RATIO, when);
+    gainParam.linearRampToValueAtTime(0, when + releaseSeconds);
+    this.source.stop(when + releaseSeconds);
+  }
+
+  /** 取消会话自动音符：未来启动直接止住，已启动则快速淡出释放。 */
+  cancelAt(when: number, fadeSeconds = CROSSFADE_SECONDS): void {
+    if (this.cancelDisabled) {
+      return;
+    }
+    this.cancelDisabled = true;
+    this.stopped = true;
+    this.releasedAt = when;
+    const gainParam = this.gain.gain;
+    gainParam.cancelScheduledValues(when);
+    if (when < this.startedAt) {
+      gainParam.setValueAtTime(0, when);
+      this.source.stop(when);
+      return;
+    }
     gainParam.setValueAtTime(this.peakGain * SUSTAIN_LEVEL_RATIO, when);
     gainParam.linearRampToValueAtTime(0, when + fadeSeconds);
     this.source.stop(when + fadeSeconds);

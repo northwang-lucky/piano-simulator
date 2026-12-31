@@ -21,10 +21,10 @@ import {
 import { Hand } from "../../src/core/index.ts";
 
 const groups = buildTargetGroups([
-  { id: 1, pitch: 60, hand: Hand.Right, start: 0, end: 0.5 },
-  { id: 2, pitch: 64, hand: Hand.Right, start: 0, end: 0.5 },
-  { id: 3, pitch: 48, hand: Hand.Left, start: 1, end: 1.5 },
-  { id: 4, pitch: 61, hand: Hand.Right, start: 2, end: 2.5 },
+  { id: 1, pitch: 60, hand: Hand.Right, start: 0, end: 0.5, velocity: 80 },
+  { id: 2, pitch: 64, hand: Hand.Right, start: 0, end: 0.5, velocity: 90 },
+  { id: 3, pitch: 48, hand: Hand.Left, start: 1, end: 1.5, velocity: 70 },
+  { id: 4, pitch: 61, hand: Hand.Right, start: 2, end: 2.5, velocity: 100 },
 ]);
 
 describe("曲谱分组与跟弹模式", () => {
@@ -90,7 +90,7 @@ describe("移除曲谱二次确认状态", () => {
     const opened = reduceAppState(state, { type: AppActionType.OpenRemoveScoreConfirm });
     expect(opened.removeScoreConfirmOpen).toBe(true);
     expect(opened.phase).toBe(state.phase);
-    expect(opened.scoreProgress).toBe(state.scoreProgress);
+    expect(opened.scoreSessionActive).toBe(state.scoreSessionActive);
 
     const canceled = reduceAppState(opened, { type: AppActionType.CancelRemoveScoreConfirm });
     expect(canceled.removeScoreConfirmOpen).toBe(false);
@@ -100,7 +100,7 @@ describe("移除曲谱二次确认状态", () => {
     const confirmed = reduceAppState(opened, { type: AppActionType.RemoveScore });
     expect(confirmed.scoreLoaded).toBe(false);
     expect(confirmed.scoreSessionActive).toBe(false);
-    expect(confirmed.scoreProgress).toBe(0);
+    expect(confirmed.scoreSessionActive).toBe(false);
     expect(confirmed.removeScoreConfirmOpen).toBe(false);
   });
 
