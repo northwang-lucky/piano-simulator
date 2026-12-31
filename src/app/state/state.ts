@@ -342,16 +342,15 @@ function reduceCountdownAction(state: AppState, action: AppAction): AppState {
       };
     }
     case AppActionType.CancelScoreCountdown: {
-      const isResume = isCountdownRequestValid(state, action.request)
-        ? action.request.source === ScoreCountdownSource.Resume
-        : state.countdownRequest?.source === ScoreCountdownSource.Resume
-          && isCountdownRequestIdValid(state, action.requestId);
-      if (
-        !isCountdownRequestValid(state, action.request)
-        && !isCountdownRequestIdValid(state, action.requestId)
-      ) {
+      const active = state.countdownRequest;
+      // 取消按「当前活动请求的编号」校验：既能恢复会话编号不一致的残留倒计时，也不会误取消已替换的新请求。
+      const matchesActive = state.phase === AppPhase.ScoreCountdown
+        && active !== null
+        && (action.request?.requestId === active.requestId || action.requestId === active.requestId);
+      if (!matchesActive) {
         return state;
       }
+      const isResume = active.source === ScoreCountdownSource.Resume;
       return {
         ...state,
         phase: isResume ? AppPhase.ScorePaused : idlePhase(state.scoreLoaded),

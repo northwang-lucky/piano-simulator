@@ -73,8 +73,20 @@ export function useScoreCountdown(deps: ScoreCountdownDeps): ScoreCountdownContr
 
   const completeCountdown = useCallback((req: ScoreCountdownRequest): void => {
     const d = depsRef.current;
+    // 请求失效时清理本请求的数字与会话状态，避免每帧空转残留；
+    // 若已被新请求替换，则只退出，不误取消新请求。
+    const cleanupIfStillActive = (): void => {
+      const current = d.appStateRef.current;
+      if (
+        current.phase === AppPhase.ScoreCountdown
+        && current.countdownRequest?.requestId === req.requestId
+      ) {
+        cancelCountdown();
+      }
+    };
     // 完成前完整核对请求编号、会话编号、模式、来源与时间戳，过期请求不改状态也不发声。
     if (!isCountdownRequestValid(d.appStateRef.current, req)) {
+      cleanupIfStillActive();
       return;
     }
     const nextSession = completeSessionForCountdown({
@@ -84,12 +96,13 @@ export function useScoreCountdown(deps: ScoreCountdownDeps): ScoreCountdownContr
     });
     const nextSt = d.dispatchApp({ type: AppActionType.CompleteScoreCountdown, request: req });
     if (nextSt.phase !== AppPhase.ScorePlaying || nextSt.countdownRequest !== null) {
+      cleanupIfStillActive();
       return;
     }
     clearDigit();
     d.applySession(nextSession);
     d.onSessionRunChanged();
-  }, [clearDigit]);
+  }, [cancelCountdown, clearDigit]);
 
   const beginCountdown = useCallback((source: ScoreCountdownSource, explicitSessionId?: number): boolean => {
     const d = depsRef.current;

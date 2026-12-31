@@ -197,6 +197,33 @@ describe("鼠标落点力度", () => {
     expect(resolvePointerVelocity(150, { top: 100, height: -10 })).toBe(80);
   });
 
+  it("setPointerCapture 抛 NotFoundError 时仍发声，释放不重复不残留", () => {
+    const container = new FakeEventTarget();
+    (container as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {
+      throw new DOMException("No active pointer with the given id is found.", "NotFoundError");
+    };
+    const downs: PointerNoteOnEvent[] = [];
+    const ups: number[] = [];
+    const controller = new PointerInputController({
+      container: container as unknown as HTMLElement,
+      onNoteOn: (event) => downs.push(event),
+      onNoteOff: (pitch) => ups.push(pitch),
+    });
+    controller.attach();
+    const whiteKey = new FakeElement("60", { top: 10, height: 100 });
+    container.emit("pointerdown", pointerEvent(7, 110, whiteKey));
+    expect(downs).toEqual([{ pitch: 60, velocity: 115 }]);
+    expect(controller.getActivePitches()).toEqual([60]);
+
+    container.emit("pointerup", pointerEvent(7, 110, whiteKey));
+    container.emit("pointerup", pointerEvent(7, 110, whiteKey));
+    container.emit("lostpointercapture", pointerEvent(7, 110, whiteKey));
+    expect(ups).toEqual([60]);
+    expect(controller.getActivePitches()).toEqual([]);
+    controller.detach();
+    expect(ups).toEqual([60]);
+  });
+
   it("按各自 key rect 计算方向，不同 pointerId 各自记力度与释放", () => {
     const container = new FakeEventTarget();
     const downs: PointerNoteOnEvent[] = [];

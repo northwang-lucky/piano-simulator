@@ -194,6 +194,22 @@ describe("倒计时失效与回放入口", () => {
     expect(removed.countdownRequest).toBeNull();
   });
 
+  it("旧请求编号不能取消已替换的新倒计时，活动请求编号可安全恢复", () => {
+    const base = loadedState();
+    const oldReq = request(base, ScoreCountdownSource.Play);
+    const countdown = reduceAppState(base, { type: AppActionType.RequestScoreCountdown, request: oldReq });
+    const canceled = reduceAppState(countdown, { type: AppActionType.CancelScoreCountdown, requestId: oldReq.requestId });
+    const newReq = request(canceled, ScoreCountdownSource.Play);
+    const nextCountdown = reduceAppState(canceled, { type: AppActionType.RequestScoreCountdown, request: newReq });
+    expect(reduceAppState(nextCountdown, { type: AppActionType.CancelScoreCountdown, requestId: oldReq.requestId }))
+      .toBe(nextCountdown);
+
+    const mismatched = { ...nextCountdown, scoreSessionId: nextCountdown.scoreSessionId + 1 };
+    const recovered = reduceAppState(mismatched, { type: AppActionType.CancelScoreCountdown, requestId: newReq.requestId });
+    expect(recovered.phase).toBe(AppPhase.IdleWithScore);
+    expect(recovered.countdownRequest).toBeNull();
+  });
+
   it("停止态倒计时进入回放时立即取消并使旧回调失效", () => {
     const base = loadedState();
     const req = request(base, ScoreCountdownSource.Play);

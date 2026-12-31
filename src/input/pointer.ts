@@ -47,10 +47,16 @@ export class PointerInputController {
       pointerEvent.clientY,
       keyElement.getBoundingClientRect(),
     );
-    this.activePointers.set(pointerEvent.pointerId, pitch);
+    // setPointerCapture 对合成 PointerEvent 或已失效指针可能抛 NotFoundError。
+    // 捕获失败只表示不做指针捕获，不影响发声；activePointers 与真实发声保持一致。
     if (this.params.container.setPointerCapture) {
-      this.params.container.setPointerCapture(pointerEvent.pointerId);
+      try {
+        this.params.container.setPointerCapture(pointerEvent.pointerId);
+      } catch {
+        // 指针捕获不可用，后续 releasePointer 仍按 pointerId 幂等释放
+      }
     }
+    this.activePointers.set(pointerEvent.pointerId, pitch);
     this.params.onNoteOn({ pitch, velocity });
   };
 
