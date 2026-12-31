@@ -24,6 +24,18 @@ interface WaitGroupScheduleState {
   advanced: boolean;
 }
 
+/**
+ * 把 Auto 内建曲谱踏板接入统一 resolveEffectiveSustain：
+ * core 的 computeEffectiveSustain 仅在 Score 档采信 scorePedal，因此 Auto 且用户档位 Off 时映射为 Score 传入；
+ * Sustained 原样优先、非 Auto 原样不变，手动空格 OR 与回放屏蔽仍由统一函数计算。
+ */
+function resolveSustainConfig(config: AssistConfig, mode: FollowMode): AssistConfig {
+  if (mode === FollowMode.Auto && config.sustainMode === SustainMode.Off) {
+    return { ...config, sustainMode: SustainMode.Score };
+  }
+  return config;
+}
+
 export interface AssistRuntimeParams {
   readonly config: AssistConfig;
   readonly mapping: SavedMapping;
@@ -240,13 +252,13 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
     schedulersRef.current.clear();
   }, [cancelAllScheduledAuto]);
 
-  // 手动空格按下的瞬间立即同步一次踏板，无需等下一帧。
+  // 手动空格或曲谱踏板状态变化时立即同步一次踏板（含 Auto 内建踏板），无需等下一帧。
   useEffect(() => {
     if (params.score.appState.replayActive) {
       return;
     }
     const effective = resolveEffectiveSustain({
-      config: params.config,
+      config: resolveSustainConfig(params.config, params.score.session.mode),
       manualPedal: params.manualPedal,
       scorePedal: scorePedalActive,
       scoreLoaded: params.score.loadedScore !== null,
@@ -258,7 +270,7 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
       rec.recordPedal(effective);
     }
     lastPedalRef.current = effective;
-  }, [params.manualPedal, params.config, scorePedalActive, params.score.appState.replayActive, params.score.loadedScore, params.audio, params.getActiveRecorder]);
+  }, [params.manualPedal, params.config, scorePedalActive, params.score.session.mode, params.score.appState.replayActive, params.score.loadedScore, params.audio, params.getActiveRecorder]);
 
   useEffect(() => {
     let raf = 0;
@@ -299,8 +311,9 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
       const isPlaying = session.status === ScoreTransportStatus.Playing;
       const isCountdownNow = p.score.appState.phase === AppPhase.ScoreCountdown || p.score.appState.countdownRequest !== null;
 
+      // Auto 内建曲谱延音：sustainMode 为 Off 时也按同一份曲谱踏板时间线踩放；暂停/倒计时/回放/未加载均不踩。
       const scorePedalNow = canRun
-        && p.config.sustainMode === SustainMode.Score
+        && (session.mode === FollowMode.Auto || p.config.sustainMode === SustainMode.Score)
         && isPlaying
         && !isCountdownNow
         && isScorePedalDownAt(scorePedalSegmentsRef.current, session.position);
@@ -312,7 +325,7 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
       // 踏板由本运行时统一写引擎与录制器；回放期间完全交给回放调度器。
       if (!isReplay) {
         const effective = resolveEffectiveSustain({
-          config: p.config,
+          config: resolveSustainConfig(p.config, session.mode),
           manualPedal: p.manualPedal,
           scorePedal: scorePedalNow,
           scoreLoaded: ls !== null,
@@ -507,13 +520,25 @@ export function useAssistRuntime(params: AssistRuntimeParams): AssistRuntimeCont
     return playingAutoSetRef.current.has(pitch);
   }, []);
 
-  const indicators = useMemo(() => getAssistIndicators({
-    config,
-    manualPedal: params.manualPedal,
-    scorePedal: scorePedalActive,
-    scoreLoaded,
-    replayActive,
-  }), [config, params.manualPedal, scorePedalActive, scoreLoaded, replayActive]);
+  const indicators = useMemo(() => {
+    const base = getAssistIndicators({
+      config,
+      manualPedal: params.manualPedal,
+      scorePedal: scorePedalActive,
+      scoreLoaded,
+      replayActive,
+    });
+    return {
+      ...base,
+      effectiveSustain: resolveEffectiveSustain({
+        config: resolveSustainConfig(config, score.session.mode),
+        manualPedal: params.manualPedal,
+        scorePedal: scorePedalActive,
+        scoreLoaded,
+        replayActive,
+      }),
+    };
+  }, [config, score.session.mode, params.manualPedal, scorePedalActive, scoreLoaded, replayActive]);
 
   const autoAlignOn = config.autoTranspose && canAssist;
 

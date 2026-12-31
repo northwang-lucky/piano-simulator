@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { estimateTextWidth } from "../model/layout.ts";
+import { estimateTextWidth, LED_ITEM_GAP, STATUS_HEIGHT } from "../model/layout.ts";
 
 export interface AssistStatusItem {
   readonly key: string;
@@ -15,25 +15,26 @@ export interface AssistStatusBarProps {
   readonly items: readonly AssistStatusItem[];
 }
 
+/** 估算自然总宽：包含各项内容宽度与项间 LED_ITEM_GAP，保证是否保留 hint 的判断与 flex gap 一致。 */
 function totalNaturalWidth(items: readonly AssistStatusItem[], withHint: boolean, fontSize: number): number {
-  return items.reduce((sum, item) => {
+  const itemsW = items.reduce((sum, item) => {
     const labelW = estimateTextWidth(item.label, fontSize);
     const hintW = withHint && item.hint !== undefined ? estimateTextWidth(item.hint, fontSize - 1) : 0;
     return sum + 22 + labelW + (hintW > 0 ? 12 + hintW : 0);
   }, 0);
+  return itemsW + Math.max(0, items.length - 1) * LED_ITEM_GAP;
 }
 
-/** 底部状态区：60px 木横梁内按传入状态项 space-between 两端排布（当前为手动踏板与延音保持两项）。 */
+/** 底部状态区：60px 木横梁内左对齐（flex-start）按 LED_ITEM_GAP 紧挨排布当前两项，右侧留白。 */
 export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, items }: AssistStatusBarProps) {
   const span = width - 56;
-  const count = items.length;
-  const fontSize = totalNaturalWidth(items, false, 13) + (count - 1) * 16 > span ? 12 : 13;
-  const withHint = totalNaturalWidth(items, true, fontSize) + (count - 1) * 24 <= span;
+  const fontSize = totalNaturalWidth(items, false, 13) > span ? 12 : 13;
+  const withHint = totalNaturalWidth(items, true, fontSize) <= span;
 
   return (
     <div
       className="assist-status-bar wood-panel-pedal"
-      style={{ position: "absolute", left: x, top: y, width, height: 60 }}
+      style={{ position: "absolute", left: x, top: y, width, height: STATUS_HEIGHT }}
       data-status-bar="assist"
     >
       <div
@@ -45,7 +46,8 @@ export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, item
           top: 21,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: "flex-start",
+          gap: LED_ITEM_GAP,
         }}
       >
         {items.map((item) => (

@@ -8,6 +8,8 @@ export const MIN_WINDOW_HEIGHT = 720;
 export const RANGE_CHIP_WIDTH = 132;
 export const WHITE_KEY_COUNT = 52;
 export const HINT_CARD_Y = 64;
+/** 底部两项状态灯之间的固定水平间距：左对齐排列，右侧剩余空间自然留白。 */
+export const LED_ITEM_GAP = 32;
 
 // 第二排槽位常量（与 r21 设计 12.1 及 main-build.js 一致，均相对横梁左边缘）。
 export const BAR2_BUTTON_WIDTH = 72;

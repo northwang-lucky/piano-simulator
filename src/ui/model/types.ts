@@ -1,5 +1,6 @@
-import type { Hand, HandAssignment, SustainMode } from "../../core/index.ts";
+import type { Hand, HandAssignment } from "../../core/index.ts";
 import type { UnifiedScore } from "../../parsers/index.ts";
+import type { AssistPreferences } from "../../storage/index.ts";
 
 // 主界面弹窗种类；ModalKind.None 表示没有弹窗。
 export enum ModalKind {
@@ -48,13 +49,8 @@ export interface ScreenHintCard {
   readonly tone: HintTone;
 }
 
-export interface AssistSettingsState {
-  readonly transpose: boolean;
-  readonly sustainMode: SustainMode;
-  readonly autoBlack: boolean;
-  readonly autoReplace: boolean;
-  readonly autoKeyVelocity: boolean;
-}
+/** UI 辅助设置直接复用 storage 的 AssistPreferences 结构，storage 不反向依赖 UI。 */
+export type AssistSettingsState = AssistPreferences;
 
 // 单个琴键的视觉状态：与设计的 keyStates 一一对应。
 export type KeyVisualState = "down" | "target" | "correct" | "wrong" | "auto";

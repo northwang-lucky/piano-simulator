@@ -31,7 +31,7 @@ interface AssistRowSpec {
   readonly select: ReactNode;
 }
 
-/** 辅助功能配置弹窗（620×696）：五个独立 select，默认全部关闭；选择直接驱动运行时辅助与手动力度规则。 */
+/** 辅助功能配置弹窗（620×696）：五个独立 select，首次使用默认关闭，修改后自动持久化并在刷新后恢复。 */
 export function AssistPanel({ settings, onChange, onClose, disabled = false }: AssistPanelProps) {
   const rows: readonly AssistRowSpec[] = [
     {
@@ -106,7 +106,7 @@ export function AssistPanel({ settings, onChange, onClose, disabled = false }: A
       width={620}
       height={696}
       title="辅助功能"
-      subtitle="统一管理升降调、延音、黑键、超范围代弹与自动按键力度；默认全部关闭，手动操作不改变选中项。"
+      subtitle="首次使用默认关闭；修改后自动记住，刷新或再次打开保持上次设置。"
       onScrimClick={onClose}
       footer={(
         <PanelButton label="完成" variant="primary" onClick={onClose} width={132} />
@@ -128,8 +128,8 @@ export function AssistPanel({ settings, onChange, onClose, disabled = false }: A
         ))}
         <div className="info-note-lines assist-notes" style={{ position: "absolute", left: 0, top: 436 }}>
           <div className="info-note-line">五个配置项各用一个独立 select，每个只控制对应功能，互不影响组合开启。</div>
-          <div className="info-note-line">自动按键力度开启后按当前目标、发声同音与 80 顺序取力度，自动演奏不变。</div>
-          <div className="info-note-line">超范围自动代弹关闭时超出音由另一只手补位；辅助功能不改写原曲谱。</div>
+          <div className="info-note-line">首次使用默认关闭；修改后自动记住，刷新或再次打开保持上次设置。</div>
+          <div className="info-note-line">自动按键力度按当前目标、发声同音与 80 取音；自动演奏内建曲谱延音。</div>
           <div className="info-note-line">Q、E、逗号、句号和空格只产生当次控制效果，不改变这里的选中项。</div>
         </div>
       </fieldset>

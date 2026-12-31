@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./styles/studio.css";
 import {
-  Hand, SustainMode, getEffectiveWindow, midiToNoteName,
+  Hand, getEffectiveWindow, midiToNoteName,
 } from "../core/index.ts";
 import type { RuntimeAlignment, SavedMapping } from "../core/index.ts";
 import { AppPhase, FollowMode, ScoreTransportStatus, getCurrentTargetGroup, isWaitDrivenMode } from "../app/index.ts";
-import { loadMappingPreferences, saveMappingPreferences } from "../storage/index.ts";
+import {
+  loadAssistPreferences, loadMappingPreferences, saveAssistPreferences, saveMappingPreferences,
+} from "../storage/index.ts";
 import type { AssistConfig, ScoreInputOptions } from "../app/index.ts";
 import { useWindowSize } from "./hooks/use-window-size.ts";
 import { usePianoAudio } from "./hooks/use-piano-audio.ts";
@@ -50,13 +52,8 @@ export function PianoApp() {
   const audio = usePianoAudio();
 
   const [mapping, setMapping] = useState<SavedMapping>(() => loadMappingPreferences());
-  const [assistSettings, setAssistSettings] = useState<AssistSettingsState>({
-    transpose: false,
-    sustainMode: SustainMode.Off,
-    autoBlack: false,
-    autoReplace: false,
-    autoKeyVelocity: false,
-  });
+  // 惰性读取一次本地持久化辅助开关；后续修改通过 effect 自动写回 localStorage。
+  const [assistSettings, setAssistSettings] = useState<AssistSettingsState>(() => loadAssistPreferences());
 
   const liveBridgeRef = useRef({
     onStruck: (_pitch: number) => undefined as void,
@@ -104,6 +101,10 @@ export function PianoApp() {
       // localStorage 在隐私模式不可写时，仅保留本次会话内存设置。
     }
   }, []);
+
+  useEffect(() => {
+    saveAssistPreferences(assistSettings);
+  }, [assistSettings]);
 
   const handleCapturingChange = useCallback((active: boolean) => {
     captureActiveRef.current = active;
