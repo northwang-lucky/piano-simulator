@@ -26,5 +26,9 @@
 - 应用中文名统一为「钢琴模拟器」：macOS 应用包、Dock、启动台与菜单栏显示中文名；Windows 桌面与开始菜单快捷方式显示中文名，主程序保持 `PianoSimulator.exe`。
 - 桌面端通过自定义 `app://bundle` 协议加载页面与采样，保证本地音频与 MP3 编码器正常读取。
 
+### 修复
+
+- 修复 MIDI 曲谱里 UTF-8 中文轨名显示成乱码的问题，内置《小步舞曲》《欢乐颂》的「右手旋律」「左手伴奏」正常显示中文，同时保留 Latin-1、GBK 等原有非 UTF-8 编码的显示行为。
+
 [Unreleased]: https://github.com/northwang-lucky/piano-simulator/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/northwang-lucky/piano-simulator/releases/tag/v0.1.0

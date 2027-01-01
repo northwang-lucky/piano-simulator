@@ -40,6 +40,7 @@
 ## 4. 音频、曲谱与存储的边界事实
 
 - 曲谱支持范围：`parseScoreFile`（`src/parsers/index.ts`）支持 `.mid` / `.midi`（`ArrayBuffer`）和未压缩 `.musicxml` / `.xml`（文本）。压缩 `.mxl` 当前明确返回 `UnsupportedFormat`，尽管导入弹窗 `accept` 里列了 `.mxl`（让用户选中后能收到明确提示）。若以后要支持 `.mxl`，需要同时加解压能力和改 `src/parsers/index.ts`、`src/ui/model/file-reader.ts` 二分支读取逻辑。
+- MIDI 文本 meta（轨名、曲谱名）编码：`@tonejs/midi` 的 `readString` 用 `String.fromCharCode` 逐字节映射码位，会把 UTF-8 中文读成 Latin-1 乱码。`src/parsers/midi.ts` 的 `decodeMidiMetaText` 统一把码位还原为字节后用 `TextDecoder("utf-8", { fatal: true })` 严格解码、失败保留原串（兼容 Latin-1 与 GBK）。内置 MIDI 轨名继续用 UTF-8 写入，修改解码规则时同步维护 `tests/unit/parsers.test.ts` 的非 UTF-8 回归用例。
 - 存储分工：
   - `localStorage` 只存用户偏好：键位映射键名 `piano-simulator.mapping.v1`，辅助设置键名 `piano-simulator.assist.v1`（定义在 `src/storage/preferences.ts`）。
   - IndexedDB 库名 `piano-simulator-recordings`，只存音符与踏板事件的 JSON 文本（`RECORD_FORMAT_VERSION = 1`），上限 50 条或总计 50 MB（按序列化后的 UTF-8 字节数计算，见 `src/storage/limits.ts`）。修改录音事件序列化格式时，同步检查 `RECORD_FORMAT_VERSION` 与 `isRecordUsable` 的校验逻辑，保证旧数据要么兼容要么明确判为不可用。

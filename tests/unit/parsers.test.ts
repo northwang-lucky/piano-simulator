@@ -57,7 +57,52 @@ describe("MIDI 解析", () => {
     const [badErr] = parseMidi(fixture("corrupt.mid"));
     expect(badErr?.kind).toBe(ParseErrorKind.UnsupportedFormat);
   });
+
+  it("UTF-8 编码的中文 MIDI 轨名与曲谱名正确解码（覆盖内置小步舞曲与欢乐颂）", () => {
+    const midiBuiltins = BUILTIN_SCORES.filter((def) => def.fileName.endsWith(".mid"));
+    expect(midiBuiltins.map((def) => def.id)).toEqual(["minuet", "ode"]);
+    for (const def of midiBuiltins) {
+      const data = def.buildData();
+      expect(data).toBeInstanceOf(ArrayBuffer);
+      if (typeof data === "string") throw new Error("内置 MIDI 应产出二进制数据");
+      const [err, score] = parseMidi(data);
+      expect(err).toBeNull();
+      expect(score.tracks.map((t) => t.name)).toEqual(["右手旋律", "左手伴奏"]);
+      expect(score.name).toBe("右手旋律");
+    }
+  });
+
+  it("非 UTF-8 编码（Latin-1、GBK）与纯 ASCII 轨名保持原样，不被误解码", () => {
+    const cases: readonly (readonly [string, readonly number[], string])[] = [
+      ["latin1-cafe", [0x43, 0x61, 0x66, 0xe9], "Café"],
+      ["ascii", [0x50, 0x69, 0x61, 0x6e, 0x6f], "Piano"],
+      ["gbk-piano", [0xb8, 0xd6, 0xc7, 0xd9], "¸ÖÇÙ"],
+    ];
+    for (const [label, rawNameBytes, expected] of cases) {
+      const bytes = buildMidiWithTrackNameBytes(rawNameBytes);
+      const [err, score] = parseMidi(bytes, label);
+      expect(err).toBeNull();
+      expect(score.tracks[0]?.name).toBe(expected);
+    }
+  });
 });
+
+/** 构造带指定原始字节轨名与单个 C4 音符的最小单轨 MIDI，用于隔离验证文本编码边界。 */
+function buildMidiWithTrackNameBytes(rawNameBytes: readonly number[]): Uint8Array {
+  const trackBody = [
+    0x00, 0xff, 0x03, rawNameBytes.length, ...rawNameBytes,
+    0x00, 0x90, 60, 90,
+    0x60, 0x80, 60, 0,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const trackLength = trackBody.length;
+  return new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+    0x4d, 0x54, 0x72, 0x6b,
+    (trackLength >>> 24) & 0xff, (trackLength >>> 16) & 0xff, (trackLength >>> 8) & 0xff, trackLength & 0xff,
+    ...trackBody,
+  ]);
+}
 
 describe("MusicXML 解析", () => {
   it("多 voice、跨小节 tie、和弦、速度变化与装饰音跳过", () => {

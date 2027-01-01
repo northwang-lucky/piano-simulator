@@ -10,6 +10,34 @@ const MIDI_HEADER_TAG = "MThd";
 const MIDI_FORMAT_2 = 2;
 const SMPTE_FLAG = 0x8000;
 const DEFAULT_MIDI_VELOCITY = 80;
+const ASCII_MAX_CODE_UNIT = 0x7f;
+const BYTE_MAX_CODE_UNIT = 0xff;
+const UTF8_TEXT_DECODER = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * 解码 MIDI 文本 meta（轨名等）。
+ * @tonejs/midi 的 readString 用 String.fromCharCode 逐字节映射码位，UTF-8 中文会被当成 Latin-1 显示成乱码。
+ * 这里把码位还原为原始字节后用 fatal 模式尝试 UTF-8 解码；遇到 Latin-1 重音字母、GBK 双字节等非 UTF-8 序列会抛错并保留原串。
+ */
+function decodeMidiMetaText(text: string): string {
+  let hasNonAscii = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code > BYTE_MAX_CODE_UNIT) return text;
+    if (code > ASCII_MAX_CODE_UNIT) hasNonAscii = true;
+  }
+  if (!hasNonAscii) return text;
+
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) {
+    bytes[i] = text.charCodeAt(i);
+  }
+  try {
+    return UTF8_TEXT_DECODER.decode(bytes) || text;
+  } catch {
+    return text;
+  }
+}
 
 export function parseMidi(data: ArrayBuffer | Uint8Array, name = "未命名曲谱"): ParseResult {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
@@ -49,16 +77,17 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, name = "未命名曲�
   midi.tracks.forEach((track, index) => {
     const isPercussion = track.channel === PERCUSSION_CHANNEL;
     const trackId = `track-${index}`;
+    const trackName = decodeMidiMetaText(track.name);
     const hasNotes = track.notes.length > 0;
     if (hasNotes && !isPercussion) {
       playableTrackCount += 1;
     }
     if (isPercussion && hasNotes) {
-      warnings.push(`已跳过打击乐轨道：${track.name || trackId}`);
+      warnings.push(`已跳过打击乐轨道：${trackName || trackId}`);
     }
     tracks.push({
       id: trackId,
-      name: track.name || `轨道 ${index + 1}`,
+      name: trackName || `轨道 ${index + 1}`,
       selected: false,
       assignment: "auto" as ScoreTrack["assignment"],
       isPercussion,
@@ -105,7 +134,7 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, name = "未命名曲�
 
   return [null, {
     format: ScoreFormat.Midi,
-    name: midi.name || name,
+    name: decodeMidiMetaText(midi.name) || name,
     tracks,
     notes,
     tempoMap,
