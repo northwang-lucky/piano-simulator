@@ -3,8 +3,8 @@
 // 与 electron/constants.cjs 中的 DESKTOP_TITLE_BAR_HEIGHT 保持一致（两层分属渲染层与主进程）。
 export const DESKTOP_TITLE_BAR_HEIGHT = 32;
 
-// macOS 原生红绿灯从 x=12 起排布，三灯总宽约 54px；预留 80px 左内边距保证标题文字不压灯。
-const MAC_TRAFFIC_LIGHT_CLEARANCE_PX = 80;
+// macOS 原生红绿灯从 x=12 起排布，三灯总宽约 54px；预留 96px 左内边距，让第三颗灯到图标留出约 30px 舒展间距。
+const MAC_TRAFFIC_LIGHT_CLEARANCE_PX = 96;
 const MAC_TITLE_BAR_RIGHT_PAD_PX = 16;
 // Windows titleBarOverlay 原生三钮宽约 138px；右侧预留 148px 避让，左侧常规 16px。
 const WIN_TITLE_BAR_LEFT_PAD_PX = 16;
