@@ -1,5 +1,6 @@
 appId: com.northwang.pianosimulator
-productName: PianoSimulator
+# 应用显示名统一用中文：macOS 的 .app、Dock、启动台与菜单栏均取此名，同时保证 Helper 命名与 CFBundleName 一致。
+productName: 钢琴模拟器
 
 directories:
   output: release
@@ -18,6 +19,8 @@ artifactName: piano-simulator-${version}-${os}-${arch}.${ext}
 afterSign: electron/after-sign.cjs
 
 win:
+  # Windows 可执行文件与默认安装目录保持纯 ASCII，避免外部安装/清理工具对中文路径兼容不佳。
+  executableName: PianoSimulator
   icon: build/icon.ico
   target:
     - target: nsis

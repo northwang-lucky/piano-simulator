@@ -1,4 +1,6 @@
 export const MIN_INSTALLER_BYTES: number;
+export const MAC_APP_NAME: string;
+export function readPlistStringValue(plistXml: string, key: string): string | null;
 export function expectedArtifactFileName(version: string, platform: string, arch: string, ext: string): string;
 export interface VerifyDesktopArtifactOptions {
   releaseDir: string;

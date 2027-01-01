@@ -17,13 +17,39 @@ describe("桌面导出唯一保存路径", () => {
   });
 });
 
-import { expectedArtifactFileName, verifyDesktopArtifact } from "../../scripts/verify-desktop-artifact.mjs";
+import { MAC_APP_NAME, expectedArtifactFileName, readPlistStringValue, verifyDesktopArtifact } from "../../scripts/verify-desktop-artifact.mjs";
 
 const tempDirs: string[] = [];
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
+
+/** 生成带 Info.plist 的伪 macOS .app 目录，默认使用正式中文名，便于模拟名称回退场景。 */
+function writeFakeMacApp(
+  releaseDir: string,
+  overrides: { bundleDirName?: string; bundleName?: string; displayName?: string } = {},
+) {
+  const bundleDirName = overrides.bundleDirName ?? `${MAC_APP_NAME}.app`;
+  const bundleName = overrides.bundleName ?? MAC_APP_NAME;
+  const displayName = overrides.displayName ?? MAC_APP_NAME;
+  const appDir = path.join(releaseDir, "mac-arm64", bundleDirName);
+  const macOsDir = path.join(appDir, "Contents", "MacOS");
+  fs.mkdirSync(macOsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(appDir, "Contents", "Info.plist"),
+    [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+      "<plist version=\"1.0\"><dict>",
+      `<key>CFBundleExecutable</key><string>${MAC_APP_NAME}</string>`,
+      `<key>CFBundleName</key><string>${bundleName}</string>`,
+      `<key>CFBundleDisplayName</key><string>${displayName}</string>`,
+      "</dict></plist>",
+    ].join("\n"),
+  );
+  fs.writeFileSync(path.join(macOsDir, MAC_APP_NAME), Buffer.from("fake"));
+  return appDir;
+}
 
 describe("CI 桌面产物核验逻辑", () => {
   it("产物命名与 electron-builder 模板一致", () => {
@@ -47,20 +73,46 @@ describe("CI 桌面产物核验逻辑", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-mac-"));
     tempDirs.push(dir);
     fs.writeFileSync(path.join(dir, "piano-simulator-0.1.0-mac-arm64.dmg"), Buffer.alloc(128));
-    const appBin = path.join(dir, "mac-arm64", "PianoSimulator.app", "Contents", "MacOS");
-    fs.mkdirSync(appBin, { recursive: true });
-    fs.writeFileSync(path.join(appBin, "PianoSimulator"), Buffer.from("fake"));
+    writeFakeMacApp(dir);
 
     const ok = verifyDesktopArtifact({
       releaseDir: dir, version: "0.1.0", platform: "mac", arch: "arm64", ext: "dmg", minBytes: 16,
-      runCommand: () => "/fake/PianoSimulator: Mach-O 64-bit executable arm64",
+      runCommand: () => `/fake/${MAC_APP_NAME}: Mach-O 64-bit executable arm64`,
     });
     expect(ok.archCheck.checked).toBe(true);
 
     expect(() => verifyDesktopArtifact({
       releaseDir: dir, version: "0.1.0", platform: "mac", arch: "arm64", ext: "dmg", minBytes: 16,
-      runCommand: () => "/fake/PianoSimulator: Mach-O 64-bit executable x86_64",
+      runCommand: () => `/fake/${MAC_APP_NAME}: Mach-O 64-bit executable x86_64`,
     })).toThrow(/arch/);
+  });
+
+  it("拦截仍为英文的 .app 目录名或 CFBundleDisplayName，防止 Mac 显示名回退", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-mac-name-"));
+    tempDirs.push(dir);
+    fs.writeFileSync(path.join(dir, "piano-simulator-0.1.0-mac-arm64.dmg"), Buffer.alloc(128));
+    const archOk = () => "Mach-O 64-bit executable arm64";
+
+    writeFakeMacApp(dir, { bundleDirName: "PianoSimulator.app", bundleName: "PianoSimulator", displayName: "PianoSimulator" });
+    expect(() => verifyDesktopArtifact({
+      releaseDir: dir, version: "0.1.0", platform: "mac", arch: "arm64", ext: "dmg", minBytes: 16, runCommand: archOk,
+    })).toThrow(/钢琴模拟器/);
+
+    writeFakeMacApp(dir, { displayName: "PianoSimulator" });
+    expect(() => verifyDesktopArtifact({
+      releaseDir: dir, version: "0.1.0", platform: "mac", arch: "arm64", ext: "dmg", minBytes: 16, runCommand: archOk,
+    })).toThrow(/钢琴模拟器/);
+
+    writeFakeMacApp(dir, { bundleName: "PianoSimulator" });
+    expect(() => verifyDesktopArtifact({
+      releaseDir: dir, version: "0.1.0", platform: "mac", arch: "arm64", ext: "dmg", minBytes: 16, runCommand: archOk,
+    })).toThrow(/钢琴模拟器/);
+  });
+
+  it("readPlistStringValue 读取字符串值并处理 XML 转义与缺失键", () => {
+    const xml = "<dict><key>CFBundleName</key>\n  <string>A &amp; B</string></dict>";
+    expect(readPlistStringValue(xml, "CFBundleName")).toBe("A & B");
+    expect(readPlistStringValue(xml, "CFBundleDisplayName")).toBeNull();
   });
 });
 

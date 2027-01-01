@@ -5,6 +5,16 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 export const MIN_INSTALLER_BYTES = 10 * 1024 * 1024;
+export const MAC_APP_NAME = "钢琴模拟器";
+const PLIST_XML_ENTITIES = Object.freeze({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" });
+
+/** 从 XML 格式的 Info.plist 读取字符串键值，无需引入额外 plist 解析依赖。 */
+export function readPlistStringValue(plistXml, key) {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`<key>${escapedKey}</key>\\s*<string>([\\s\\S]*?)</string>`).exec(plistXml);
+  if (!match) return null;
+  return match[1].replace(/&(amp|lt|gt|quot|apos);/g, (entity) => PLIST_XML_ENTITIES[entity] ?? entity);
+}
 const PE_MZ_MAGIC_0 = 0x4d;
 const PE_MZ_MAGIC_1 = 0x5a;
 const EXPECTED_ARCH_PATTERN = Object.freeze({
@@ -60,9 +70,17 @@ export function verifyDesktopArtifact(options) {
       .map((entry) => path.join(releaseDir, entry.name));
     let checkedApp = null;
     for (const dir of candidates) {
-      const appDir = path.join(dir, "PianoSimulator.app");
+      const appDir = path.join(dir, `${MAC_APP_NAME}.app`);
       if (!fs.existsSync(appDir)) continue;
-      const binaryPath = path.join(appDir, "Contents", "MacOS", "PianoSimulator");
+      const plistPath = path.join(appDir, "Contents", "Info.plist");
+      if (!fs.existsSync(plistPath)) continue;
+      const plistXml = fs.readFileSync(plistPath, "utf8");
+      const executableName = readPlistStringValue(plistXml, "CFBundleExecutable");
+      // 同时核对包内名称与显示名，防止只改目录名而系统界面仍显示英文。
+      if (readPlistStringValue(plistXml, "CFBundleName") !== MAC_APP_NAME) continue;
+      if (readPlistStringValue(plistXml, "CFBundleDisplayName") !== MAC_APP_NAME) continue;
+      if (!executableName) continue;
+      const binaryPath = path.join(appDir, "Contents", "MacOS", executableName);
       if (!fs.existsSync(binaryPath)) continue;
       const fileOut = String(runCommand("file", [binaryPath], { encoding: "utf8" }));
       if (archPattern.test(fileOut)) {
@@ -71,7 +89,7 @@ export function verifyDesktopArtifact(options) {
       }
     }
     if (checkedApp === null) {
-      throw new Error(`no unpacked .app binary matched arch ${arch} in ${releaseDir}`);
+      throw new Error(`no unpacked .app named ${MAC_APP_NAME} with matching arch ${arch} in ${releaseDir}`);
     }
     if (process.platform === "darwin") {
       runCommand("codesign", ["--verify", "--deep", "--strict", checkedApp.appDir], { stdio: "pipe" });

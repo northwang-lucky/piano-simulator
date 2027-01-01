@@ -67,9 +67,12 @@
 - 导出下载处理：拦截 Electron `will-download`，直接把导出的 WAV/MP3 保存到系统「下载」目录，同名自动追加 ` (1)`、` (2)` 序号避免覆盖，不弹阻塞式原生保存框。测试可通过 `PIANO_ELECTRON_DOWNLOAD_DIR` 指定临时下载目录。
 
 ### 4.3 打包配置（electron-builder）
-- `appId: com.northwang.pianosimulator`，`productName: PianoSimulator`，输出目录 `release/`（已加入 `.gitignore`）。
+- `appId: com.northwang.pianosimulator`，`productName: 钢琴模拟器`，输出目录 `release/`（已加入 `.gitignore`）。
 - `files` 只包含 `dist/**`、`electron/**`、`package.json`；`asar: true`；`npmRebuild: false`（项目无原生 Node 模块）。
-- 产物命名统一：`piano-simulator-${version}-${os}-${arch}.${ext}`。
+- 应用命名规则：
+  - macOS：`.app` 包名、主程序、`CFBundleName`、`CFBundleDisplayName` 与 Helper 名称统一为「钢琴模拟器」，因此应用程序文件夹、启动台、Dock 与左上角菜单栏全部显示中文名，且 Helper 查找名与 `CFBundleName` 保持一致。
+  - Windows：`win.executableName: PianoSimulator` 使主程序保持 `PianoSimulator.exe`、默认安装目录保持 `PianoSimulator`（纯 ASCII 路径）；`nsis.shortcutName: 钢琴模拟器` 使桌面与开始菜单快捷方式保持「钢琴模拟器」。另有几处随顶层 `productName` 变为中文：安装向导标题与品牌文字（NSIS `PRODUCT_NAME`）、「已安装的应用」列表显示名（默认 `钢琴模拟器 0.1.0`）、exe 版本信息的 `FileDescription` 与 `ProductName`。这些仅影响文字展示，不影响安装路径与升级识别（`appId` 不变）。
+  - 安装包文件名由 `artifactName` 固定为 `piano-simulator-${version}-${os}-${arch}.${ext}`，不受中文 `productName` 影响。
 - Windows：NSIS 安装包（非一键静默模式 `oneClick: false`，当前用户安装 `perMachine: false`，允许改安装目录，创建桌面和开始菜单快捷方式）。
 - macOS：DMG 镜像，按 `x64` 与 `arm64` 分开构建。未配置正式证书时 `identity: null` 关闭默认签名查找，并由 `electron/after-sign.cjs` 执行 `codesign --force --deep --sign -` 做 ad-hoc 签名，使 Apple Silicon 可正常启动。
 - 应用图标：统一提供 `build/icon.png`、`build/icon.icns`、`build/icon.ico`。
@@ -101,7 +104,7 @@
 - 每个任务打包后运行 `scripts/verify-desktop-artifact.mjs`：
   - 核对精确命名的产物文件存在且体积 ≥ 10 MB。
   - Windows `.exe` 校验 `MZ` PE 文件头。
-  - macOS `.dmg` 额外校验同目录解包出的 `.app` 主二进制 `file` 输出匹配目标架构（x86_64 / arm64），并在 mac 系统上执行 `codesign --verify --deep --strict`。
+  - macOS `.dmg` 额外校验同目录解包出的 `钢琴模拟器.app` 存在，且 `Info.plist` 的 `CFBundleName`、`CFBundleDisplayName` 均为「钢琴模拟器」，并按 `CFBundleExecutable` 找到主二进制核对 `file` 输出匹配目标架构（x86_64 / arm64），在 mac 系统上执行 `codesign --verify --deep --strict`。
 - 校验通过后使用 `actions/upload-artifact@v4` 上传单个安装包文件（不上传 blockmap 等中间文件），产物名形如 `piano-simulator-windows-x86_64`、`piano-simulator-macos-apple-arm64`。
 
 ## 6. 未签名包的打开方式（如实说明）
@@ -110,7 +113,7 @@
 - **macOS（Intel / Apple Silicon）**：包已做 ad-hoc 签名但未做 Apple 公证。从浏览器或聊天软件下载后带隔离属性，若首次双击提示无法验证开发者或“已损坏”：
   1. 推荐方式：在「系统设置 → 隐私与安全性」中下滑找到该应用提示，点「仍要打开」。
   2. 或将 `.app` 拖入「应用程序」后，在终端执行一次（只对当前应用去除下载隔离标记，不关闭系统 Gatekeeper）：
-     `xattr -dr com.apple.quarantine /Applications/PianoSimulator.app`
+     `xattr -dr com.apple.quarantine /Applications/钢琴模拟器.app`
 - 若后续提供 Apple 开发者证书（`CSC_LINK` / `CSC_KEY_PASSWORD`）与公证账号，可在保持现有 CI 结构的前提下扩展正式签名与公证。
 
 ## 7. 验收标准
