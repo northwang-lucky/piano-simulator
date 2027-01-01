@@ -45,11 +45,13 @@ export function Icon({ name, size = 16, color = "currentColor", style }: IconPro
         </>
       )}
       {name === "note" && (
-        <>
-          <ellipse cx={3} cy={10.5} rx={3} ry={2.5} {...common} />
-          <rect x={5} y={0} width={2} height={10} {...common} />
-          <rect x={5} y={0} width={6} height={2} {...common} />
-        </>
+        // 自然八分音符：倾斜椭圆符头 + 曲线飘旗（在 24 网格绘制后缩放进 14 视图框，避免直角方旗畸形）。
+        <g transform="scale(0.5833333)" fill={color}>
+          <g transform="translate(-1.4 0)">
+            <ellipse cx={10} cy={18} rx={6.2} ry={4.4} transform="rotate(-20 10 18)" />
+            <path d="M13.6 18 L13.6 2.4 L16.2 2.4 C19.8 4.2 22.6 6.6 22.8 10.4 C20.6 8.8 18.6 8.4 16.2 9 L16.2 18 Z" />
+          </g>
+        </g>
       )}
       {name === "clock" && (
         <>
@@ -105,11 +107,14 @@ export function Icon({ name, size = 16, color = "currentColor", style }: IconPro
       )}
       {name === "stop" && <rect x={2} y={2} width={10} height={10} {...common} />}
       {name === "autoPlay" && (
-        <>
-          <ellipse cx={2.5} cy={10} rx={2.5} ry={2} {...common} />
-          <rect x={4} y={1} width={2} height={9} {...common} />
-          <path d="M 8 2 L 14 6.5 L 8 11 Z" {...common} />
-        </>
+        // 自动演奏：与自由跟弹同款八分音符母形缩小置左 + 右侧圆角播放三角，二者保持清晰净间距。
+        <g transform="scale(0.5833333)" fill={color}>
+          <g transform="translate(-1.4 2.4) scale(0.76)">
+            <ellipse cx={10} cy={18} rx={6.2} ry={4.4} transform="rotate(-20 10 18)" />
+            <path d="M13.6 18 L13.6 2.4 L16.2 2.4 C19.8 4.2 22.6 6.6 22.8 10.4 C20.6 8.8 18.6 8.4 16.2 9 L16.2 18 Z" />
+          </g>
+          <path d="M17.6 6.8 L22.8 12 L17.6 17.2 Z" stroke={color} strokeWidth={1.4} strokeLinejoin="round" />
+        </g>
       )}
       {name === "rangeLoop" && (
         <>
