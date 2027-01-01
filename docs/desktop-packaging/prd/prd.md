@@ -56,7 +56,7 @@
 
 ### 4.2 窗口与安全设置
 - 自定义木纹标题窄条（方案 A）：隐藏系统默认标题栏（`titleBarStyle: "hidden"`），在舞台上方独立渲染一条 32px 高的深胡桃木纹窄条（`#2A1A0E` 木色系、底部铜金细线、丝印「钢琴模拟器」标题与小音符图标），窄条不被弹窗遮罩压暗且保持可拖拽。
-- 原生窗口按钮嵌入窄条两端：macOS 用原生红绿灯（`trafficLightPosition: { x: 12, y: 10 }`），左侧预留 80px 内边距避让；Windows 用 `titleBarOverlay`（`color: #2A1A0E`、`symbolColor: #F0D9A0`、`height: 32`）把原生最小化/最大化/关闭按钮放在窄条右端，右侧预留 148px 内边距避让，保留系统最大化手感与 Windows 11 分屏预览。
+- 原生窗口按钮嵌入窄条两端：macOS 用原生红绿灯（`trafficLightPosition: { x: 12, y: 10 }`），左侧预留 96px 内边距避让（第三颗灯与图标约留 30px 间距）；Windows 用 `titleBarOverlay`（`color: #2A1A0E`、`symbolColor: #F0D9A0`、`height: 32`）把原生最小化/最大化/关闭按钮放在窄条右端，右侧预留 148px 内边距避让，保留系统最大化手感与 Windows 11 分屏预览。
 - 高度补偿与尺寸精确保持：主进程开启 `useContentSize: true`，默认内容尺寸 `1440×932`（舞台 `1440×900` + 标题条 `32`），最小内容尺寸 `1024×752`（舞台 `1024×720` + 32）。`PianoApp` 接收 `topInset`（默认 0），舞台 `top: 32px` 且布局计算高度为 `window.innerHeight - 32`，使舞台尺寸与原设计完全一致；弹窗遮罩 `top` 使用 CSS 变量 `--desktop-title-bar-h` 对齐到窄条下方，弹窗在舞台内居中不越界。
 - 背景色 `#22150B`（与木质舞台底色一致，避免白屏闪烁），窗口标题「钢琴模拟器」。
 - `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`：渲染层仍是纯 Web 环境，不开放 Node API；通过 `electron/preload.cjs` 的 `contextBridge` 仅暴露只读平台标识 `window.pianoDesktop.platform` 供标题条避让计算，不暴露任何 IPC 或文件能力。
