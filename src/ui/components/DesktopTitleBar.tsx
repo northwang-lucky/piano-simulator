@@ -17,10 +17,11 @@ export function DesktopTitleBar({ platform }: DesktopTitleBarProps) {
       }}
       aria-label="桌面窗口标题栏"
     >
-      <svg className="desktop-title-bar-note" width={14} height={14} viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="6" cy="12" r="2.8" fill="#E8A834" />
-        <path d="M8.2 12V2.6h1.8v7.1" fill="#E8A834" />
-        <path d="M8.2 2.6h4.6v2.2H8.2z" fill="#E8A834" />
+      <svg className="desktop-title-bar-icon" width={20} height={16} viewBox="0 0 20 16" aria-hidden="true">
+        <rect x="0.6" y="1" width="18.8" height="14" rx="2.4" fill="#F2E2C4" stroke="#C98B2B" strokeWidth="1.2" />
+        <path d="M6.8 7.5V14.6M13.2 7.5V14.6" stroke="#B88A3A" strokeWidth="0.9" />
+        <rect x="4.9" y="1.2" width="3.1" height="8" rx="0.8" fill="#2A1A0E" />
+        <rect x="11.3" y="1.2" width="3.1" height="8" rx="0.8" fill="#2A1A0E" />
       </svg>
       <span className="silk-text desktop-title-bar-label">钢琴模拟器</span>
     </header>

@@ -21,7 +21,7 @@
     linear-gradient(180deg, #362112 0%, #2a1a0e 55%, #22150b 100%);
 }
 
-.desktop-title-bar-note {
+.desktop-title-bar-icon {
   flex: none;
   margin-right: 10px;
   pointer-events: none;
