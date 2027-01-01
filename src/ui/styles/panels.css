@@ -2,7 +2,11 @@
 
 .modal-scrim {
   position: fixed;
-  inset: 0;
+  /* 桌面壳标题窄条不被遮罩压暗，弹窗只在舞台区域内居中；浏览器变量缺省为 0px 行为不变。 */
+  top: var(--desktop-title-bar-h, 0px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 50;
   background: rgba(0, 0, 0, var(--scrim-opacity));
   display: flex;

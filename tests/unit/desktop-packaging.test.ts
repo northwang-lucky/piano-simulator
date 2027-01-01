@@ -63,3 +63,28 @@ describe("CI 桌面产物核验逻辑", () => {
     })).toThrow(/arch/);
   });
 });
+
+import {
+  DESKTOP_TITLE_BAR_HEIGHT,
+  getDesktopTitleBarPadding,
+  resolveStageInnerHeight,
+} from "../../src/ui/model/desktop-title-bar.ts";
+
+describe("桌面 32px 木纹标题条布局避让", () => {
+  it("Mac 左内边距避让原生红绿灯，Windows 右内边距避让原生三钮", () => {
+    const macPad = getDesktopTitleBarPadding("darwin");
+    expect(macPad.left).toBeGreaterThanOrEqual(72);
+    expect(macPad.right).toBeGreaterThanOrEqual(16);
+    const winPad = getDesktopTitleBarPadding("win32");
+    expect(winPad.right).toBeGreaterThanOrEqual(138);
+    expect(winPad.left).toBeGreaterThanOrEqual(12);
+  });
+
+  it("舞台高度从页面内高扣除标题条后与原设计高度一致", () => {
+    expect(DESKTOP_TITLE_BAR_HEIGHT).toBe(32);
+    expect(resolveStageInnerHeight(900 + DESKTOP_TITLE_BAR_HEIGHT, DESKTOP_TITLE_BAR_HEIGHT)).toBe(900);
+    expect(resolveStageInnerHeight(720 + DESKTOP_TITLE_BAR_HEIGHT, DESKTOP_TITLE_BAR_HEIGHT)).toBe(720);
+    expect(resolveStageInnerHeight(900, 0)).toBe(900);
+    expect(resolveStageInnerHeight(10, DESKTOP_TITLE_BAR_HEIGHT)).toBe(0);
+  });
+});

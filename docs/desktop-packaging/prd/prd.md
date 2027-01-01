@@ -55,8 +55,11 @@
 - Vite `base` 设为 `./`，保证构建产物中的脚本、样式、Worker、`new URL(..., import.meta.url)` 采样与 WASM 地址均为相对地址，在 `app://bundle/` 下正常解析。
 
 ### 4.2 窗口与安全设置
-- 默认尺寸 `1440×900`，最小尺寸 `1024×720`，背景色 `#22150B`（与木质舞台底色一致，避免白屏闪烁），标题「钢琴模拟器」。
-- `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`：渲染层仍是纯 Web 环境，不开放 Node API。
+- 自定义木纹标题窄条（方案 A）：隐藏系统默认标题栏（`titleBarStyle: "hidden"`），在舞台上方独立渲染一条 32px 高的深胡桃木纹窄条（`#2A1A0E` 木色系、底部铜金细线、丝印「钢琴模拟器」标题与小音符图标），窄条不被弹窗遮罩压暗且保持可拖拽。
+- 原生窗口按钮嵌入窄条两端：macOS 用原生红绿灯（`trafficLightPosition: { x: 12, y: 10 }`），左侧预留 80px 内边距避让；Windows 用 `titleBarOverlay`（`color: #2A1A0E`、`symbolColor: #F0D9A0`、`height: 32`）把原生最小化/最大化/关闭按钮放在窄条右端，右侧预留 148px 内边距避让，保留系统最大化手感与 Windows 11 分屏预览。
+- 高度补偿与尺寸精确保持：主进程开启 `useContentSize: true`，默认内容尺寸 `1440×932`（舞台 `1440×900` + 标题条 `32`），最小内容尺寸 `1024×752`（舞台 `1024×720` + 32）。`PianoApp` 接收 `topInset`（默认 0），舞台 `top: 32px` 且布局计算高度为 `window.innerHeight - 32`，使舞台尺寸与原设计完全一致；弹窗遮罩 `top` 使用 CSS 变量 `--desktop-title-bar-h` 对齐到窄条下方，弹窗在舞台内居中不越界。
+- 背景色 `#22150B`（与木质舞台底色一致，避免白屏闪烁），窗口标题「钢琴模拟器」。
+- `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`：渲染层仍是纯 Web 环境，不开放 Node API；通过 `electron/preload.cjs` 的 `contextBridge` 仅暴露只读平台标识 `window.pianoDesktop.platform` 供标题条避让计算，不暴露任何 IPC 或文件能力。
 - `backgroundThrottling: false`：窗口最小化或失焦时不节流计时器与 RAF，避免自动演奏与录音计时跳变。
 - 拦截 `window.open`；启用单实例锁（重复打开应用时聚焦已有窗口，避免多个钢琴引擎同时发声）。
 - macOS 保留精简应用/编辑/窗口菜单支持 Cmd 快捷键；Windows 隐藏菜单栏。
@@ -74,11 +77,13 @@
 ## 5. GitHub CI 设计
 
 ### 5.1 触发条件
-- `workflow_dispatch`：手动触发（工作流合入默认分支后可直接在 Actions 页面按按钮运行）。
-- `push` 到 `feat/**` 分支：开发期无需改 `main` 即可自动触发打包。
-- `push` 标签 `v*`：四种架构全部通过后自动创建或更新 GitHub Release，并上传 4 个安装包。
-- 面向 `main` 的 Pull Request：自动构建验证并上传构建产物。
-- 并发控制：同一分支新推送自动取消旧运行（`cancel-in-progress: true`）。
+- **普通分支推送（含 `feat/**`）一律不触发打包**（`push.branches` 已移除，日常推代码零打包打扰）。
+- `workflow_dispatch`（手动按钮）：四种架构打包并上传 Artifacts，不建 Release（工作流在默认分支 `main` 上时可在 Actions 页面点 Run workflow 选择分支运行）。
+- 面向 `main` 的 Pull Request：自动打包验证并上传 Artifacts，不建 Release。
+- `push` 标签 `v*`：
+  - 正式标签（不含 `-rc` 或 `-test`，如 `v0.1.0`）：四个任务全过后自动创建或更新 GitHub Release，上传 4 个安装包本体。
+  - 预发布标签（含 `-rc` 或 `-test`，如 `v0.1.0-rc.1`）：只打包上传 Artifacts，**不建 Release**。用于在工作流尚未合入 `main` 时手动试打包出新安装包。
+- 并发控制：同一分支或标签新推送自动取消旧运行（`cancel-in-progress: true`）。
 
 ### 5.2 矩阵与 Runner 标签
 | 目标 | Runner 标签 | 架构 | 包格式 |
@@ -90,7 +95,7 @@
 
 - 说明：GitHub 已下线 `macos-13` 标签；当前标准 Intel 标签为 `macos-15-intel`，Apple Silicon 标签为 `macos-15`。公开仓库标准 runner 免费。
 - CI 使用 Node 22 + `npm ci`（走仓库 `.npmrc` 官方源）。
-- CI 权限声明 `permissions: contents: write`（用于标签构建时 `gh release` 写入安装包）。
+- CI 权限遵循最小授权：顶层默认 `permissions: contents: read`，仅 `release` 任务单独声明 `permissions: contents: write`（用于正式标签执行 `gh release` 写入安装包）。
 
 ### 5.3 产物校验与上传
 - 每个任务打包后运行 `scripts/verify-desktop-artifact.mjs`：

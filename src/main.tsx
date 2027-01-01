@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../docs/piano-simulator/design/tokens.css";
-import { PianoApp } from "./ui/index.ts";
+import { AppShell } from "./ui/index.ts";
 import "./ui/styles/base.css";
+import "./ui/styles/desktop-title-bar.css";
 import "./ui/styles/keyboard.css";
 import "./ui/styles/panels.css";
 import "./ui/styles/panels-forms.css";
@@ -14,6 +15,6 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <PianoApp />
+    <AppShell />
   </StrictMode>,
 );

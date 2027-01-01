@@ -46,8 +46,13 @@ import { MiniButton } from "./components/PanelControls.tsx";
 const BLUR_NOTICE_MS = 3200;
 
 /** 钢琴模拟器前端主入口：组装 core/app/audio/storage/export 接口与当前 r22 界面。 */
-export function PianoApp() {
-  const windowSize = useWindowSize();
+export interface PianoAppProps {
+  /** 桌面壳顶部预留高度（像素）：浏览器为 0，Electron 木纹标题条为 32。 */
+  readonly topInset?: number;
+}
+
+export function PianoApp({ topInset = 0 }: PianoAppProps = {}) {
+  const windowSize = useWindowSize(topInset);
   const layout = computeWindowLayout(windowSize.width, windowSize.height);
   const audio = usePianoAudio();
 
@@ -334,6 +339,7 @@ export function PianoApp() {
   return (
     <div
       className="piano-stage"
+      style={{ top: topInset, bottom: "auto", height: layout.h }}
       data-phase={appState.phase}
       data-score-loaded={String(appState.scoreLoaded)}
       data-follow-mode={appState.followMode}

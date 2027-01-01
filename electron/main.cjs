@@ -12,6 +12,11 @@ const {
   MIN_WINDOW_HEIGHT,
   WINDOW_TITLE,
   WINDOW_BACKGROUND_COLOR,
+  DESKTOP_TITLE_BAR_HEIGHT,
+  MAC_TRAFFIC_LIGHT_X,
+  MAC_TRAFFIC_LIGHT_Y,
+  TITLE_BAR_OVERLAY_COLOR,
+  TITLE_BAR_OVERLAY_SYMBOL_COLOR,
   DEV_SERVER_URL_ENV,
   DOWNLOAD_DIR_ENV,
 } = require("./constants.cjs");
@@ -23,6 +28,8 @@ const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 const HTTP_BAD_REQUEST = 400;
 const MAC_PLATFORM = "darwin";
+const WIN_PLATFORM = "win32";
+const PRELOAD_PATH = path.join(__dirname, "preload.cjs");
 
 // 必须在 app ready 前声明协议特权，否则 fetch 音频采样与加载 module worker 会失败。
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: APP_SCHEME_PRIVILEGES }]);
@@ -65,15 +72,30 @@ function setupApplicationMenu() {
 
 /** 创建钢琴主窗口。桌面端允许用户手势前不限制音频上下文行为保持浏览器一致，由首次点击恢复音频。 */
 function createMainWindow() {
+  // 隐藏系统标题栏，改由页面顶部木纹窄条承接；useContentSize 让宽高直接对应渲染视口，
+  // 高度额外加标题条 32px，保证扣除窄条后舞台仍拿到 900 / 720 的完整设计尺寸。
   const mainWindow = new BrowserWindow({
     title: WINDOW_TITLE,
     width: DEFAULT_WINDOW_WIDTH,
-    height: DEFAULT_WINDOW_HEIGHT,
+    height: DEFAULT_WINDOW_HEIGHT + DESKTOP_TITLE_BAR_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
-    minHeight: MIN_WINDOW_HEIGHT,
+    minHeight: MIN_WINDOW_HEIGHT + DESKTOP_TITLE_BAR_HEIGHT,
+    useContentSize: true,
+    titleBarStyle: "hidden",
+    trafficLightPosition: { x: MAC_TRAFFIC_LIGHT_X, y: MAC_TRAFFIC_LIGHT_Y },
+    ...(process.platform === WIN_PLATFORM
+      ? {
+          titleBarOverlay: {
+            color: TITLE_BAR_OVERLAY_COLOR,
+            symbolColor: TITLE_BAR_OVERLAY_SYMBOL_COLOR,
+            height: DESKTOP_TITLE_BAR_HEIGHT,
+          },
+        }
+      : {}),
     backgroundColor: WINDOW_BACKGROUND_COLOR,
     autoHideMenuBar: process.platform !== MAC_PLATFORM,
     webPreferences: {
+      preload: PRELOAD_PATH,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

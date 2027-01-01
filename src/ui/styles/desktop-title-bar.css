@@ -1,0 +1,36 @@
+/* 桌面版 32px 木纹标题窄条：背景与琴身木壳同源，整条约横条可拖拽（Electron 专属 app-region）。 */
+.desktop-title-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+  border-bottom: 1px solid rgba(217, 154, 43, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 214, 140, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35);
+  background-color: var(--wood-body-mid);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(36, 17, 6, 0.14) 0px, rgba(36, 17, 6, 0.14) 1px, transparent 1px, transparent 4px),
+    repeating-linear-gradient(90deg, rgba(196, 138, 82, 0.05) 0px, rgba(196, 138, 82, 0.05) 2px, transparent 2px, transparent 9px),
+    linear-gradient(180deg, #362112 0%, #2a1a0e 55%, #22150b 100%);
+}
+
+.desktop-title-bar-note {
+  flex: none;
+  margin-right: 8px;
+  pointer-events: none;
+}
+
+.desktop-title-bar-label {
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #e8c88a;
+  pointer-events: none;
+}
