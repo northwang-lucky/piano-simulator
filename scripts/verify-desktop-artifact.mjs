@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 export const MIN_INSTALLER_BYTES = 10 * 1024 * 1024;
-export const MAC_APP_NAME = "钢琴模拟器";
+export const APP_DISPLAY_NAME = "钢琴模拟器";
+export const MAC_APP_NAME = APP_DISPLAY_NAME;
 const PLIST_XML_ENTITIES = Object.freeze({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" });
 
 /** 从 XML 格式的 Info.plist 读取字符串键值，无需引入额外 plist 解析依赖。 */

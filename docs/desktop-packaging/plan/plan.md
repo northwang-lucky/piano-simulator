@@ -37,6 +37,7 @@
 | `npm run electron:pack:mac` | 本机打 macOS DMG（无证书时走 ad-hoc 签名） |
 | `npm run electron:pack:win` | 在 Windows 或 CI 上打 Windows NSIS 安装包 |
 | `node scripts/verify-desktop-artifact.mjs --platform=mac --arch=arm64 --ext=dmg` | 手动核验指定平台产物 |
+| `node scripts/generate-release-notes.mjs --tag=v<version>` | 本地预览正式 Release 标题与正文（写入 `release/release-notes.md`，目录已忽略） |
 
 说明：部分新版 npm 默认拦截依赖安装脚本（allowScripts 提示）时，如 `node_modules/electron/dist` 尚未生成，可执行一次 `node node_modules/electron/install.js` 下载官方 Electron 二进制。electron-builder 打包时会自己下载对应平台架构的 Electron 发行包，不依赖本机 `node_modules/electron/dist`。
 
@@ -52,7 +53,11 @@
    - `piano-simulator-macos-intel-x64`（macOS Intel DMG，内含 `.dmg`）
    - `piano-simulator-macos-apple-arm64`（macOS Apple Silicon DMG，内含 `.dmg`）
    - 注：GitHub 的 Artifacts 下载为 zip 压缩包，解压后即可得到对应安装文件。
-3. 正式发布版本时，推送**不含 `-rc` / `-test`** 的 `v*` 标签（例如 `git tag v0.1.0 && git push origin v0.1.0`）：四个任务全部通过后会自动创建对应 GitHub Release，4 个安装包本体（`.exe` / `.dmg`）会直接挂在 Release Assets 下，无需解压外层 zip。
+3. 正式发布版本（自动从 `CHANGELOG.md` 生成 Release）：
+   - 先把 `package.json` 的 `version` 改成目标版本（如 `0.1.0`），并把 `CHANGELOG.md` 中 `[Unreleased]` 的内容整理为 `## [0.1.0] - YYYY-MM-DD` 段落（更新底部链接）。本地可先运行 `node scripts/generate-release-notes.mjs --tag=v0.1.0` 确认能生成正文。
+   - 提交后推送代码分支（普通分支 push 本身不触发打包），再在该提交上推送**不含 `-rc` / `-test`** 的 `v*` 标签（如 `git tag v0.1.0 && git push origin v0.1.0`）。
+   - 四个打包任务全部通过后，`release` 任务先 checkout 代码并运行 `scripts/generate-release-notes.mjs --tag="$GITHUB_REF_NAME" --packages-dir=packages`：核对 tag 与 `package.json` version 一致、CHANGELOG 对应段非空、4 个安装包齐全非空。任一不满足都会失败且不建 Release。
+   - 校验通过后自动创建或更新 GitHub Release：标题 `钢琴模拟器 v0.1.0`，正文来自 CHANGELOG 对应段加固定下载与打开说明；4 个安装包本体（`.exe` / `.dmg`）直接挂在 Release Assets 下，无需解压外层 zip。若重跑同一 tag 且 Release 已存在，会先用 `gh release edit` 更新标题与正文，再覆盖上传同名附件。
 
 ## 4. 实施步骤与验收记录
 

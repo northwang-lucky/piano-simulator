@@ -3,7 +3,7 @@ name: Build Desktop Packages
 # 触发方式：
 # 1) 手动触发 workflow_dispatch：四个架构打包并上传构建产物（Artifacts），不建 Release；
 # 2) 面向 main 的 Pull Request：自动构建四架构验证并上传 Artifacts，不建 Release；
-# 3) 推送 v* 标签：打包通过。正式标签（不含 -rc / -test）额外创建/更新 GitHub Release 并附上 4 个安装包；
+# 3) 推送 v* 标签：打包通过。正式标签（不含 -rc / -test）额外按 CHANGELOG.md 与 package.json 校验版本，创建或更新 GitHub Release（标题「钢琴模拟器 <tag>」）并附上 4 个安装包；
 #    预发布标签（含 -rc 或 -test，例如 v0.1.0-rc.1）只上传 Artifacts，不建 Release；
 # 注意：普通分支推送（含 feat/**）不会触发本工作流，避免日常推代码消耗打包机资源。
 on:
@@ -102,16 +102,38 @@ jobs:
     permissions:
       contents: write
     steps:
+      # release 任务默认没有工作区文件，先 checkout 拿到当前 tag 上的 CHANGELOG.md、package.json 与脚本。
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Download all verified packages
         uses: actions/download-artifact@v4
         with:
           path: packages
           merge-multiple: true
 
-      - name: Create or update release assets
+      - name: Generate release notes from CHANGELOG.md
+        id: notes
+        run: node scripts/generate-release-notes.mjs --tag="$GITHUB_REF_NAME" --packages-dir=packages --output-file=release/release-notes.md
+
+      # 首次发布走 create；重复执行同一 tag 时先 edit 更新标题和正文，再用 --clobber 覆盖同名附件。
+      - name: Create or update GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: ${{ steps.notes.outputs.title }}
         run: |
-          ls -lh packages/
-          gh release create "$GITHUB_REF_NAME" packages/* --title "Piano Simulator $GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" packages/* --clobber
+          TAG="$GITHUB_REF_NAME"
+          TITLE="$RELEASE_TITLE"
+          NOTES="release/release-notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES"
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --title "$TITLE" --notes-file "$NOTES"
+          fi

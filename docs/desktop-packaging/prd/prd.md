@@ -84,11 +84,14 @@
 - `workflow_dispatch`（手动按钮）：四种架构打包并上传 Artifacts，不建 Release（工作流在默认分支 `main` 上时可在 Actions 页面点 Run workflow 选择分支运行）。
 - 面向 `main` 的 Pull Request：自动打包验证并上传 Artifacts，不建 Release。
 - `push` 标签 `v*`：
-  - 正式标签（不含 `-rc` 或 `-test`，如 `v0.1.0`）：四个任务全过后自动创建或更新 GitHub Release，上传 4 个安装包本体。
+  - 正式标签（不含 `-rc` 或 `-test`，如 `v0.1.0`）：四个任务全过后进入 `release` 任务，自动创建或更新 GitHub Release，上传 4 个安装包本体。
+    - 标题固定为 `钢琴模拟器 <tag>`（例如 `钢琴模拟器 v0.1.0`），正文由 `scripts/generate-release-notes.mjs` 生成：抽取根目录 `CHANGELOG.md` 中当前版本 `## [x.y.z]` 段落作为「本次更新」，并拼上固定下载文件表与未签名首次打开说明。
+    - 生成前强校验：tag 必须等于 `v` + `package.json` 的 `version`；CHANGELOG 对应版本段必须存在、不重复且含实际条目；`packages/` 中 4 个预期安装包文件齐全且非空。任一不满足则 `release` 任务报错退出，不创建也不修改 Release。
+    - 同步语义：Release 不存在时执行 `gh release create --title ... --notes-file ...`；已存在时执行 `gh release edit` 更新标题与正文，再执行 `gh release upload --clobber` 覆盖同名附件。因此重跑同一 tag 能同步新描述与新包，修改描述需先改 `CHANGELOG.md`。
   - 预发布标签（含 `-rc` 或 `-test`，如 `v0.1.0-rc.1`）：只打包上传 Artifacts，**不建 Release**。用于在工作流尚未合入 `main` 时手动试打包出新安装包。
 - 并发控制：同一分支或标签新推送自动取消旧运行（`cancel-in-progress: true`）。
 
-### 5.2 矩阵与 Runner 标签
+### 5.2 打包矩阵与 Runner 标签
 | 目标 | Runner 标签 | 架构 | 包格式 |
 | --- | --- | --- | --- |
 | Windows x86_64 | `windows-2022` | `x64` | NSIS `.exe` |
