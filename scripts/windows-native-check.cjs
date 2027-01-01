@@ -26,6 +26,8 @@ const HARD_DEADLINE_MS = 105000;
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: APP_SCHEME_PRIVILEGES }]);
+// 阻止「最后一个窗口关闭自动退出」抢先杀掉进程：点原生关闭按钮后我们要先把断言写进报告再显式退出。
+app.on("window-all-closed", (event) => { event.preventDefault(); });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -197,7 +199,7 @@ async function main() {
   });
   await clickAt(closePt.x, closePt.y);
   const closeOk = await closedPromise;
-  report.steps.push({ name: "native-close", passed: closeOk, point: { x: closePt.x, y: closePt.y, rect: closePt.rect }, detail: { closedEventFired: closeOk } });
+  report.steps.push({ name: "native-close", passed: closeOk, point: { x: closePt.x, y: closePt.y, rect: closePt.rect }, detail: { closedEventFired: closeOk, remainingWindows: BrowserWindow.getAllWindows().length } });
 
   report.passed = Boolean(samplesReady && maxOk && restoreOk && minOk && closeOk);
   clearTimeout(watchdog);
