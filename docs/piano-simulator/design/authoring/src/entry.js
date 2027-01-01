@@ -119,6 +119,17 @@ FRAMES["A-17-默认键位"] = buildMappingBoard(page, "A-17-默认键位", MAPPI
 // 画布组织：按分区摆位，并画出分区标题、小组标题、画面标注、条件节点和引导线。
 const CANVAS_RESULT = buildCanvas(page, FRAMES);
 
+// 底栏音量三态对比画板不参与分区流程，放在画布下方独立区域。
+const volumeCompare = buildVolumeStatesFrame(page, "A-70-底栏音量三态对比");
+const canvasBottom = CANVAS_RESULT.parts.reduce(function (m, p) { return Math.max(m, p.bottom); }, 0);
+volumeCompare.x = 0;
+volumeCompare.y = canvasBottom + 600;
+
+// 音量控件细节画板同样不进分区流程，放在三态对比画板下方。
+const volumeDetail = buildVolumeDetailFrame(page, "A-71-音量控件细节");
+volumeDetail.x = 0;
+volumeDetail.y = volumeCompare.y + volumeCompare.height + 400;
+
 const CREATED = [];
 for (const p of figma.root.children) {
   for (const child of p.children) {

@@ -3,7 +3,19 @@ import type { CSSProperties } from "react";
 export type IconName =
   | "score" | "eject" | "play" | "pause" | "restart" | "keyboard" | "note" | "clock"
   | "record" | "import" | "export" | "check" | "warn" | "list" | "assist" | "stop" | "close"
-  | "autoPlay" | "rangeLoop";
+  | "autoPlay" | "rangeLoop" | "volume" | "volumeMute";
+
+const DEFAULT_ICON_VIEW_BOX = "0 0 14 14";
+const VOLUME_ICON_VIEW_BOX = "0 0 20 20";
+// 与已确认设计稿 icons.js 的 20×20 喇叭几何一致：实心圆角喇叭身、两道分离圆弧、独立直斜线大叉。
+const VOLUME_BODY_PATH = "M 3.4 7.65 L 6 7.4 L 11.1 4.6 L 11.1 15.4 L 6 12.6 L 3.4 12.35 Z";
+const VOLUME_WAVE_INNER_PATH = "M 13.72 7.3 A 4.2 4.2 0 0 1 13.72 12.7";
+const VOLUME_WAVE_OUTER_PATH = "M 15.86 5.5 A 7 7 0 0 1 15.86 14.5";
+const VOLUME_MUTE_LINE_A = "M 14.5 7.6 L 19 12.1";
+const VOLUME_MUTE_LINE_B = "M 19 7.6 L 14.5 12.1";
+const VOLUME_BODY_STROKE = 0.8;
+const VOLUME_WAVE_STROKE = 1.8;
+const VOLUME_MUTE_STROKE = 1.9;
 
 export interface IconProps {
   readonly name: IconName;
@@ -12,11 +24,12 @@ export interface IconProps {
   readonly style?: CSSProperties;
 }
 
-/** 按 design/authoring/src/icons.js 的 14×14 图形等比绘制 SVG，避免字体符号跨平台差异。 */
+/** 按 design/authoring/src/icons.js 矢量绘制 SVG（常规图标 14×14，音量图标 20×20），避免字体符号跨平台差异。 */
 export function Icon({ name, size = 16, color = "currentColor", style }: IconProps) {
   const common = { fill: color };
+  const viewBox = name === "volume" || name === "volumeMute" ? VOLUME_ICON_VIEW_BOX : DEFAULT_ICON_VIEW_BOX;
   return (
-    <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true" style={style} focusable="false">
+    <svg width={size} height={size} viewBox={viewBox} aria-hidden="true" style={style} focusable="false">
       {name === "score" && (
         <>
           <rect x={0} y={0} width={2} height={14} {...common} />
@@ -121,6 +134,29 @@ export function Icon({ name, size = 16, color = "currentColor", style }: IconPro
           <rect x={1} y={1} width={2} height={12} {...common} />
           <rect x={11} y={1} width={2} height={12} {...common} />
           <path d="M 10 3 L 4 7 L 10 11 Z" {...common} />
+        </>
+      )}
+      {(name === "volume" || name === "volumeMute") && (
+        <>
+          <path
+            d={VOLUME_BODY_PATH}
+            fill={color}
+            stroke={color}
+            strokeWidth={VOLUME_BODY_STROKE}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {name === "volume" ? (
+            <>
+              <path d={VOLUME_WAVE_INNER_PATH} fill="none" stroke={color} strokeWidth={VOLUME_WAVE_STROKE} strokeLinecap="round" />
+              <path d={VOLUME_WAVE_OUTER_PATH} fill="none" stroke={color} strokeWidth={VOLUME_WAVE_STROKE} strokeLinecap="round" />
+            </>
+          ) : (
+            <>
+              <path d={VOLUME_MUTE_LINE_A} fill="none" stroke={color} strokeWidth={VOLUME_MUTE_STROKE} strokeLinecap="round" />
+              <path d={VOLUME_MUTE_LINE_B} fill="none" stroke={color} strokeWidth={VOLUME_MUTE_STROKE} strokeLinecap="round" />
+            </>
+          )}
         </>
       )}
       {name === "close" && (

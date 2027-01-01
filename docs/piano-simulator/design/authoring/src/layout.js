@@ -156,9 +156,73 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
+// 底部音量组几何：整体靠右 24 像素，垂直居中于 60 像素木梁。
+// 喇叭按钮触控区 32×32，滑杆轨道 152×8，滑珠 16，百分比固定宽度 46 容纳 150%。
+const VOLUME_RIGHT_INSET = 24;
+const VOLUME_SLOT_H = 32;
+const VOLUME_BUTTON = 32;
+const VOLUME_GAP_BUTTON_RAIL = 10;
+const VOLUME_RAIL_W = 152;
+const VOLUME_RAIL_H = 8;
+const VOLUME_BEAD = 16;
+const VOLUME_GAP_RAIL_TEXT = 12;
+const VOLUME_TEXT_W = 46;
+const VOLUME_SLOT_W = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT + VOLUME_TEXT_W;
+
+// 底部音量组：喇叭按钮、滑杆、百分比，从左到右排在一个外框里。
+// 外框在灯行之后绘制并单独成组，视觉上压在灯行之上，按钮和滑杆都能点。
+function statusVolumeSlot(parent, o) {
+  const theme = o.theme;
+  const percent = o.percent;
+  const muted = percent === 0;
+  const slotX = o.bar.x + o.bar.w - VOLUME_RIGHT_INSET - VOLUME_SLOT_W;
+  const slotY = Math.round(o.bar.y + (o.bar.h - VOLUME_SLOT_H) / 2);
+  const slot = box(parent, { name: "StatusVolumeSlot", x: slotX, y: slotY, w: VOLUME_SLOT_W, h: VOLUME_SLOT_H });
+  // 喇叭按钮：32×32 触控区，图标居中，静音换叉形图标。
+  const button = box(slot, {
+    name: "VolumeButton", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6,
+    fill: solid("#000000", 0.24), effects: [shadow("INNER_SHADOW", "#000000", 0.5, 0, 1, 3)]
+  });
+  strokeRect(button, { name: "VolumeButtonEdge", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6, stroke: solid("#B88E3A", 0.35), strokeWeight: 1 });
+  volumeIcon(button, {
+    x: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), y: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), muted: muted
+  });
+  // 滑杆三层结构：底层深棕内凹轨道、左侧已滑过亮金填充、滑珠。
+  // 填充从轨道最左端到滑珠中心，满轨高，渐变与进度条填充一致；滑珠压在填充右缘上。
+  const railX = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL;
+  const railY = Math.round((VOLUME_SLOT_H - VOLUME_RAIL_H) / 2);
+  const ratio = Math.max(0, Math.min(1, percent / VOLUME_MAX_PERCENT));
+  const beadX = railX + Math.round((VOLUME_RAIL_W - VOLUME_BEAD) * ratio);
+  rect(slot, {
+    name: "VolumeRail", x: railX, y: railY, w: VOLUME_RAIL_W, h: VOLUME_RAIL_H, radius: 4,
+    fill: gradV([stop(0, "#2B1D12"), stop(1, "#1E140C")]),
+    effects: [shadow("INNER_SHADOW", "#000000", 0.9, 0, 2, 4)]
+  });
+  const fillW = percent === 0 ? 0 : beadX + VOLUME_BEAD / 2 - railX;
+  if (fillW > 0) {
+    rect(slot, {
+      name: "VolumeFill", x: railX, y: railY, w: fillW, h: VOLUME_RAIL_H, radius: 4,
+      fill: gradV([stop(0, "#F3DC9A"), stop(1, "#B88E3A")])
+    });
+  }
+  ellipse(slot, {
+    name: "VolumeBead", x: beadX,
+    y: Math.round((VOLUME_SLOT_H - VOLUME_BEAD) / 2), w: VOLUME_BEAD, h: VOLUME_BEAD,
+    fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+    effects: [shadow("DROP_SHADOW", "#000000", 0.7, 0, 2, 4)]
+  });
+  // 百分比：固定宽度左对齐，位数变化时左缘不抖。
+  silk(slot, percent + "%", {
+    x: railX + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT, middleY: VOLUME_SLOT_H / 2,
+    width: VOLUME_TEXT_W, align: "LEFT", size: 13, font: FONT.mono, color: theme.silk, name: "VolumePercent"
+  });
+  return slot;
+}
+
 // 底部状态栏最终口径：只保留手动踏板和延音保持两项，两项靠左紧挨排布。
 // 第 1 项结束（提示文字右端）到第 2 项灯左端固定留 LED_ITEM_GAP，右侧空间自然留白。
 // 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
+// 音量组画在灯行之后，位置由 bar 外框决定，左侧两盏灯的排布不受影响。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
   const LED_OFFSET = 22;
@@ -176,6 +240,12 @@ function assistStatusBar(parent, o) {
   };
   const firstRight = draw(o.items[0], o.x);
   draw(o.items[1], firstRight + LED_ITEM_GAP);
+  if (o.bar) {
+    statusVolumeSlot(parent, {
+      theme: theme, bar: o.bar,
+      percent: o.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : o.volumePercent
+    });
+  }
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。

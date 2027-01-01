@@ -50,6 +50,7 @@ The installers are not signed with a commercial code-signing certificate (macOS 
   - **Auto Black Keys (自动黑键)**: The app plays black-key notes for you while you focus on white keys.
   - **Auto Play Out-of-Range (超范围自动代弹)**: Automatically plays notes outside your current key range; when off, the other hand helps cover them first.
   - **Auto Key Velocity (自动按键力度)**: Plays your pressed notes at the velocity written in the score (falling back to 80).
+- **Master volume (整体音量)**: A speaker button and gold slider at the bottom right provide integer 0–200% control (100% by default), with linear gain up to 2×. Mute and restore the most recent non-zero level, which is remembered between launches. Only live playback changes; WAV / MP3 exports keep their original loudness. Dense chords at levels above 100% may clip.
 - **Flexible key mapping & dynamics**: Customize key bindings per hand or bind keys to specific pitches. Three keyboard velocity levels (soft / normal / accent) plus position-sensitive mouse velocity. All mappings persist locally.
 - **Recording, replay & audio export**:
   - Recordings store note and sustain-pedal events (not audio), kept locally in IndexedDB. Limits: up to **50 recordings** or **50 MB** total, whichever comes first.

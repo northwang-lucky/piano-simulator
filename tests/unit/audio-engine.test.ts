@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_ASSETS } from "../../src/assets/sample-manifest.ts";
 import { PianoAudioEngine } from "../../src/audio/engine.ts";
 import { playbackRateFor, selectSampleAsset, type LoadedSampleSet } from "../../src/audio/sample-set.ts";
-import { MIDI_MAX, MIDI_MIN } from "../../src/core/index.ts";
+import {
+  MASTER_VOLUME_SMOOTH_TIME_CONSTANT_SEC,
+  MIDI_MAX,
+  MIDI_MIN,
+  masterVolumeGain,
+  normalizeMasterVolumePercent,
+} from "../../src/core/index.ts";
 
 class FakeParam {
   value = 0;
@@ -14,6 +20,10 @@ class FakeParam {
   linearRampToValueAtTime(value: number, when: number): void {
     this.value = value;
     this.calls.push(`ramp:${value}:${when}`);
+  }
+  setTargetAtTime(value: number, when: number, timeConstant: number): void {
+    this.value = value;
+    this.calls.push(`target:${value}:${when}:${timeConstant}`);
   }
   cancelScheduledValues(when: number): void {
     this.calls.push(`cancel:${when}`);
@@ -36,14 +46,28 @@ class FakeBufferSource {
 
 class FakeGainNode {
   gain = new FakeParam();
-  connect(): void {}
+  channelCount = 2;
+  channelCountMode: string = "max";
+  connectedTo: FakeGainNode | null = null;
+  connect(node: FakeGainNode): void { this.connectedTo = node; }
 }
 
 class FakeContext {
   currentTime = 0;
   destination = new FakeGainNode();
-  createGain(): FakeGainNode { return new FakeGainNode(); }
+  readonly gains: FakeGainNode[] = [];
+  createGain(): FakeGainNode {
+    const node = new FakeGainNode();
+    this.gains.push(node);
+    return node;
+  }
   createBufferSource(): FakeBufferSource { return new FakeBufferSource(); }
+}
+
+class FakeOfflineContext extends FakeContext {
+  startRendering(): Promise<unknown> {
+    return Promise.resolve(null);
+  }
 }
 
 function createSampleSet(): LoadedSampleSet {
@@ -134,5 +158,68 @@ describe("实时发声引擎", () => {
     engine.releaseAll();
     expect(engine.getVoices()).toHaveLength(0);
     expect(engine.getPedalDown()).toBe(false);
+  });
+});
+
+describe("整体音量映射与引擎总增益", () => {
+  it("0/50/100/150/200 线性对应 0/0.5/1/1.5/2，非法值回退 100 或钳制", () => {
+    expect([0, 50, 100, 150, 200].map(masterVolumeGain)).toEqual([0, 0.5, 1, 1.5, 2]);
+    expect(normalizeMasterVolumePercent(Number.NaN)).toBe(100);
+    expect(normalizeMasterVolumePercent(Number.POSITIVE_INFINITY)).toBe(100);
+    expect(normalizeMasterVolumePercent(-20)).toBe(0);
+    expect(normalizeMasterVolumePercent(201)).toBe(200);
+    expect(normalizeMasterVolumePercent(50.4)).toBe(50);
+    expect(normalizeMasterVolumePercent(50.6)).toBe(51);
+    expect(masterVolumeGain(Number.NaN)).toBe(1);
+    expect(masterVolumeGain(201)).toBe(2);
+  });
+
+  it("实时引擎默认创建 2 声道 masterGain=1 并接入混音", () => {
+    const { engine, context } = createEngine();
+    expect(engine.getMasterVolumePercent()).toBe(100);
+    const master = context.gains[0];
+    expect(master?.gain.value).toBe(1);
+    expect(master?.channelCount).toBe(2);
+    expect(master?.channelCountMode).toBe("explicit");
+    expect(master?.connectedTo).toBe(context.destination);
+    const voice = engine.noteOn({ pitch: 60, velocity: 80, noteId: 1 });
+    expect((voice?.gain as unknown as FakeGainNode).connectedTo).toBe(master);
+  });
+
+  it("普通调度先取消再用 20ms 平滑，immediate 直接设目标值", () => {
+    const { engine, context } = createEngine();
+    context.currentTime = 1.5;
+    engine.setMasterVolume(50);
+    expect(engine.getMasterVolumePercent()).toBe(50);
+    const master = context.gains[0];
+    expect(master?.gain.calls).toEqual([
+      `cancel:1.5`,
+      `target:0.5:1.5:${MASTER_VOLUME_SMOOTH_TIME_CONSTANT_SEC}`,
+    ]);
+    expect(master?.gain.value).toBe(0.5);
+
+    context.currentTime = 2.25;
+    engine.setMasterVolume(200, { immediate: true });
+    expect(engine.getMasterVolumePercent()).toBe(200);
+    expect(master?.gain.calls.slice(-2)).toEqual(["cancel:2.25", "set:2:2.25"]);
+    expect(master?.gain.value).toBe(2);
+  });
+
+  it("离线上下文自动旁路 masterGain，voice 直连 destination 且不创建增益节点", () => {
+    const context = new FakeOfflineContext();
+    const engine = new PianoAudioEngine({
+      context: context as unknown as BaseAudioContext,
+      sampleSet: createSampleSet(),
+    });
+    expect(context.gains).toHaveLength(0);
+    expect(engine.getMasterVolumePercent()).toBe(100);
+    engine.setMasterVolume(30);
+    expect(context.gains).toHaveLength(0);
+    const voice = engine.noteOn({ pitch: 60, velocity: 80, noteId: 1 });
+    expect((voice?.gain as unknown as FakeGainNode).connectedTo).toBe(context.destination);
+    const gainsAfterNoteOn = context.gains.length;
+    engine.setMasterVolume(200, { immediate: true });
+    expect(context.gains).toHaveLength(gainsAfterNoteOn);
+    expect((voice?.gain as unknown as FakeGainNode).connectedTo).toBe(context.destination);
   });
 });

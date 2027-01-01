@@ -290,3 +290,99 @@ openpencil info ui.fig --json：exit 0，113879 个节点。
 openpencil lint ui.fig --preset recommended --json：exit 0，error 0、warning 0、info 29532。
 openpencil eval ui.fig --stdin --json：exit 0，A-01 两尺寸底栏间距均为 32px；1440 为 162−22−108，1024 为 3402−22−3348。
 说明：字体网络回退导致文字宽度为 0，但 x 坐标差值有效；真实浏览器外框间距已量得 32px。
+# ---- 整体音量阶段一设计（底栏右端音量组）----
+# 记录时间：2027-01-01 16:10
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/master-volume-spec.md
+# 设计说明：docs/master-volume/design/design.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/master-volume/stage1-design/
+
+# 源码改动（只改 docs/piano-simulator/design/authoring/src）
+icons.js：新增 volume 与 volumeMute 两个矢量图标，音量范围常量 0/150/100
+layout.js：新增 statusVolumeSlot 与音量组几何常量；assistStatusBar 在灯行之后画音量组
+main-build.js：底栏调用补 bar 外框与 volumePercent；新增 buildVolumeStatesFrame
+entry.js：画布下方新增 A-70-底栏音量三态对比，不进分区流程
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 87
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115006 个节点；FRAME 12979、RECTANGLE 90265、TEXT 7206、ELLIPSE 3717、VECTOR 839
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30259
+{'effect-style-required': 15158, 'prefer-auto-layout': 12555, 'consistent-radius': 1700, 'pixel-perfect': 846}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；音量组 x=704 y=658 252×32；right=24；最后灯右缘 347；净间距 357；外框在栏内
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；音量组 x=1120 y=838 252×32；right=24；最后灯右缘 347；净间距 773；外框在栏内
+喇叭按钮 32×32；滑杆轨道 152×8；滑珠 16；百分比框宽 46
+A-70-底栏音量三态对比：100% 滑珠 x=1253；0% 轨道变暗、滑珠 x=1162；150% 滑珠 x=1298；三态百分比左缘 1326、宽 46
+
+# 受影响画板导出到仓库外（3 张，全部 exit=0，没有全量导出）
+$ openpencil export ui.fig --node 1473368535:2 -f png -s 1 -o .../stage1-design/01-1440x900-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 1473368535:2303 -f png -s 1 -o .../stage1-design/02-1024x720-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 1473368535:115290 -f png -s 1 -o .../stage1-design/03-底栏三态对比-100-0-150.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+1440 全景：左两灯排布不变，右端音量组完整，喇叭图标、滑珠、100% 清楚，不重叠不裁切
+1024 全景：同样完整，音量组贴右 24 像素
+三态对比：正常态有声波，静音态换成叉，滑珠在三分之二、最左、最右，百分比左缘对齐
+
+# 仓库内只新增 docs/master-volume/design/design.md 与 preview.png
+# 没有改 src/、tests/、AGENTS.md、PRD、PLAN；没有执行任何 Git 写操作；仓库内没有 verification/
+# ---- 整体音量阶段一视觉修订 R-V1 ----
+# 记录时间：2027-01-01 16:38
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/master-volume-spec.md 附录 R-V1
+# 设计说明：docs/master-volume/design/design.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/master-volume/stage1-design-r2/
+
+# 源码改动（只改 docs/piano-simulator/design/authoring/src）
+icons.js：删掉首版 volume 分支；新增 20×20 图标几何常量、arcPoints、strokePath、volumeIcon
+layout.js：滑轨改三层（VolumeRail + VolumeFill + VolumeBead），轨道色 #2B1D12→#1E140C，填充 #F3DC9A→#B88E3A
+main-build.js：新增 buildVolumeDetailFrame
+entry.js：新增 A-71-音量控件细节画板
+
+# 修过的一处问题：宿主把矢量路径归一化到自身外框但不移动节点，首版图标部件挤在左上角。
+# 改为自己归一化路径并把节点摆到外框左上角后，部件位置正确。
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 88
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115323 个节点；FRAME 12993、RECTANGLE 90548、TEXT 7212、ELLIPSE 3720、VECTOR 850
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30477
+{'effect-style-required': 15176, 'prefer-auto-layout': 12569, 'consistent-radius': 1700, 'pixel-perfect': 1032}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；音量组 x=704 y=658 252×32；right=24；最后灯右缘 347；净间距 357
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；音量组 x=1120 y=838 252×32；right=24；最后灯右缘 347；净间距 773
+填充宽度：100% 99、0% 不画、150% 144；滑珠中心压在填充右缘
+图标容器 20×20；喇叭身 7.7×10.8 位于 (3.4,4.6)；声波 0.98×5.4 位于 (13.72,7.3) 与 1.64×9 位于 (15.86,5.5)；静音叉 4.5×4.5 位于 (14.5,7.6)
+线宽：喇叭身 0.8、声波 1.8、静音叉 1.9
+
+# 受影响画板导出到仓库外新目录（4 张，全部 exit=0，没有全量导出）
+$ openpencil export ui.fig --node 427701106:2 -f png -s 1 -o .../stage1-design-r2/01-1440x900-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 427701106:2305 -f png -s 1 -o .../stage1-design-r2/02-1024x720-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 427701106:115373 -f png -s 1 -o .../stage1-design-r2/03-底栏三态对比-100-0-150.png   exit=0
+$ openpencil export ui.fig --node 427701106:115672 -f png -s 6 -o .../stage1-design-r2/04-控件超清细节放大.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+填充：左段明亮金铜色，右段深棕，分界清楚；100% 约三分之二，150% 几乎填满，0% 整条暗轨
+声波：100% 与 150% 能看清两道分开的圆弧，弧与喇叭口、两弧之间都有空隙
+静音叉：0% 是干净的叉，与喇叭身分开
+底栏：1024 与 1440 下左灯与音量组不重叠、不裁切，底栏仍是 60 像素
+
+# 仓库内只改 docs/piano-simulator/design/ 与 docs/master-volume/design/design.md、preview.png
+# 没有改 src/、tests/、AGENTS.md、PRD、PLAN；没有执行任何 Git 写操作；仓库内没有 verification/

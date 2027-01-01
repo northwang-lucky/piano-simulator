@@ -1,6 +1,8 @@
 import {
   createDefaultSavedMapping,
   isValidKeyboardCode,
+  MASTER_VOLUME_DEFAULT_PERCENT,
+  MASTER_VOLUME_MAX_PERCENT,
   MANUAL_OFFSET_RANGE,
   MIDI_MAX,
   MIDI_MIN,
@@ -21,6 +23,7 @@ export interface MappingPreferencesStorage {
 
 export const MAPPING_STORAGE_KEY = "piano-simulator.mapping.v1";
 export const ASSIST_STORAGE_KEY = "piano-simulator.assist.v1";
+export const MASTER_VOLUME_STORAGE_KEY = "piano-simulator.master-volume.v1";
 
 /** 辅助功能开关持久化结构，不依赖 UI 类型，UI 设置类型与此对齐。 */
 export interface AssistPreferences {
@@ -188,5 +191,51 @@ export function saveAssistPreferences(
     target.setItem(ASSIST_STORAGE_KEY, JSON.stringify(preferences));
   } catch (error) {
     console.warn("辅助功能设置保存失败，已忽略本次写入：", error);
+  }
+}
+
+const MASTER_VOLUME_MIN_STORED_PERCENT = 1;
+
+function isStoredMasterVolumePercent(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value)
+    && value >= MASTER_VOLUME_MIN_STORED_PERCENT
+    && value <= MASTER_VOLUME_MAX_PERCENT;
+}
+
+/** 只恢复 1..200 的非零整数音量；坏 JSON、非整数或越界回退默认 100。 */
+export function loadMasterVolumePercent(storage?: MappingPreferencesStorage | null): number {
+  const target = storage === undefined ? defaultStorage() : storage;
+  if (target === null) {
+    return MASTER_VOLUME_DEFAULT_PERCENT;
+  }
+  try {
+    const raw = target.getItem(MASTER_VOLUME_STORAGE_KEY);
+    if (raw === null) {
+      return MASTER_VOLUME_DEFAULT_PERCENT;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return isStoredMasterVolumePercent(parsed) ? parsed : MASTER_VOLUME_DEFAULT_PERCENT;
+  } catch (error) {
+    console.warn("整体音量偏好读取失败，已回退默认 100%：", error);
+    return MASTER_VOLUME_DEFAULT_PERCENT;
+  }
+}
+
+/** 仅保存 1..200 整数非零音量；0 与越界值忽略，异常只警告不阻塞。 */
+export function saveMasterVolumePercent(
+  percent: number,
+  storage?: MappingPreferencesStorage | null,
+): void {
+  if (!isStoredMasterVolumePercent(percent)) {
+    return;
+  }
+  const target = storage === undefined ? defaultStorage() : storage;
+  if (target === null) {
+    return;
+  }
+  try {
+    target.setItem(MASTER_VOLUME_STORAGE_KEY, JSON.stringify(percent));
+  } catch (error) {
+    console.warn("整体音量偏好保存失败，已忽略本次写入：", error);
   }
 }

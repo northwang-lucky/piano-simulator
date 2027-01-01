@@ -415,6 +415,96 @@ function vector(parent, o) {
   return node;
 }
 
+// 音量范围与默认值。百分比是整数，滑杆按 0–150 换算滑珠位置。
+const VOLUME_MIN_PERCENT = 0;
+const VOLUME_MAX_PERCENT = 150;
+const VOLUME_DEFAULT_PERCENT = 100;
+
+// 喇叭图标几何（20×20 容器），画板矢量与阶段二 Icon.tsx 用同一套标准。
+// 出声口 x3..6，喇叭锥 (6,7)→(11.5,4.2)→(11.5,15.8)→(6,13)，整体高约 11.6、宽约 8.5。
+// 声波圆心 (10.5,10)，半径 4.2 与 7.0，上下张开 ±40°，线宽 1.8，圆角线帽。
+// 静音叉是两条独立斜线 (14.5,7.6)→(19,12.1) 与 (19,7.6)→(14.5,12.1)，线宽 1.9，圆角线帽。
+const VOLUME_ICON_SIZE = 20;
+const VOLUME_ICON_INK = "#F0D9A0";
+const VOLUME_WAVE_CENTER = { x: 10.5, y: 10 };
+const VOLUME_WAVE_RADII = [4.2, 7.0];
+const VOLUME_WAVE_HALF_ANGLE = 40;
+const VOLUME_WAVE_STROKE = 1.8;
+const VOLUME_MUTE_STROKE = 1.9;
+const VOLUME_BODY_STROKE = 0.8;
+
+// 保留两位小数，避免路径里出现长小数。
+function round2(v) {
+  return Math.round(v * 100) / 100;
+}
+
+// 圆弧上的点：按圆心、半径和角度在正圆弧上取点，线宽和圆角线帽由调用方给。
+function arcPoints(cx, cy, r, halfAngleDeg, segments) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) {
+    const angle = ((-halfAngleDeg + (2 * halfAngleDeg * i) / segments) * Math.PI) / 180;
+    pts.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
+  }
+  return pts;
+}
+
+// 描边路径：坐标按父容器内的绝对位置给出，线帽和转角都取圆角。
+// 宿主会把路径归一化到自身外框但不移动节点，所以这里先自己归一化，再把节点摆到外框左上角。
+function strokePath(parent, o) {
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const p of o.points) {
+    minX = Math.min(minX, p[0]);
+    minY = Math.min(minY, p[1]);
+  }
+  let data = "";
+  for (let i = 0; i < o.points.length; i++) {
+    data += (i === 0 ? "M " : " L ") + round2(o.points[i][0] - minX) + " " + round2(o.points[i][1] - minY);
+  }
+  if (o.closed === true) data += " Z";
+  const node = figma.createVector();
+  node.name = o.name || "StrokePath";
+  node.vectorPaths = [{ windingRule: "NONE", data: data }];
+  node.fills = o.fill ? [o.fill] : [];
+  node.strokes = [o.stroke];
+  node.strokeWeight = o.strokeWeight;
+  try { node.strokeCap = "ROUND"; } catch (e) { /* 宿主不支持时保持默认线帽 */ }
+  try { node.strokeJoin = "ROUND"; } catch (e) { /* 宿主不支持时保持默认转角 */ }
+  parent.appendChild(node);
+  node.x = o.x + minX;
+  node.y = o.y + minY;
+  return node;
+}
+
+// 喇叭身轮廓：出声口连到喇叭锥，路径整体内缩半个线宽，外轮廓落在参考坐标上。
+const VOLUME_BODY_POINTS = [[3.4, 7.65], [6, 7.4], [11.1, 4.6], [11.1, 15.4], [6, 12.6], [3.4, 12.35]];
+const VOLUME_MUTE_A_POINTS = [[14.5, 7.6], [19, 12.1]];
+const VOLUME_MUTE_B_POINTS = [[19, 7.6], [14.5, 12.1]];
+
+// 喇叭图标：20×20 容器。正常态是实心圆润喇叭身加两道分离圆弧声波，静音态是同一个喇叭身加干净大叉。
+function volumeIcon(parent, o) {
+  const root = box(parent, { name: o.muted ? "Icon/volumeMute" : "Icon/volume", x: o.x, y: o.y, w: VOLUME_ICON_SIZE, h: VOLUME_ICON_SIZE });
+  const ink = solid(VOLUME_ICON_INK);
+  // 喇叭身：实心填充加同色圆角描边，转角圆润不尖。
+  strokePath(root, {
+    name: "Icon/volumeBody", x: 0, y: 0, points: VOLUME_BODY_POINTS, closed: true,
+    fill: ink, stroke: ink, strokeWeight: VOLUME_BODY_STROKE
+  });
+  if (o.muted) {
+    strokePath(root, { name: "Icon/volumeMuteA", x: 0, y: 0, points: VOLUME_MUTE_A_POINTS, stroke: ink, strokeWeight: VOLUME_MUTE_STROKE });
+    strokePath(root, { name: "Icon/volumeMuteB", x: 0, y: 0, points: VOLUME_MUTE_B_POINTS, stroke: ink, strokeWeight: VOLUME_MUTE_STROKE });
+    return root;
+  }
+  for (let i = 0; i < VOLUME_WAVE_RADII.length; i++) {
+    strokePath(root, {
+      name: "Icon/volumeWave" + (i + 1), x: 0, y: 0,
+      points: arcPoints(VOLUME_WAVE_CENTER.x, VOLUME_WAVE_CENTER.y, VOLUME_WAVE_RADII[i], VOLUME_WAVE_HALF_ANGLE, 16),
+      stroke: ink, strokeWeight: VOLUME_WAVE_STROKE
+    });
+  }
+  return root;
+}
+
 // 描边圆环，用于状态背光和时钟图标。
 function ring(parent, o) {
   const node = figma.createEllipse();
@@ -981,9 +1071,73 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
+// 底部音量组几何：整体靠右 24 像素，垂直居中于 60 像素木梁。
+// 喇叭按钮触控区 32×32，滑杆轨道 152×8，滑珠 16，百分比固定宽度 46 容纳 150%。
+const VOLUME_RIGHT_INSET = 24;
+const VOLUME_SLOT_H = 32;
+const VOLUME_BUTTON = 32;
+const VOLUME_GAP_BUTTON_RAIL = 10;
+const VOLUME_RAIL_W = 152;
+const VOLUME_RAIL_H = 8;
+const VOLUME_BEAD = 16;
+const VOLUME_GAP_RAIL_TEXT = 12;
+const VOLUME_TEXT_W = 46;
+const VOLUME_SLOT_W = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT + VOLUME_TEXT_W;
+
+// 底部音量组：喇叭按钮、滑杆、百分比，从左到右排在一个外框里。
+// 外框在灯行之后绘制并单独成组，视觉上压在灯行之上，按钮和滑杆都能点。
+function statusVolumeSlot(parent, o) {
+  const theme = o.theme;
+  const percent = o.percent;
+  const muted = percent === 0;
+  const slotX = o.bar.x + o.bar.w - VOLUME_RIGHT_INSET - VOLUME_SLOT_W;
+  const slotY = Math.round(o.bar.y + (o.bar.h - VOLUME_SLOT_H) / 2);
+  const slot = box(parent, { name: "StatusVolumeSlot", x: slotX, y: slotY, w: VOLUME_SLOT_W, h: VOLUME_SLOT_H });
+  // 喇叭按钮：32×32 触控区，图标居中，静音换叉形图标。
+  const button = box(slot, {
+    name: "VolumeButton", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6,
+    fill: solid("#000000", 0.24), effects: [shadow("INNER_SHADOW", "#000000", 0.5, 0, 1, 3)]
+  });
+  strokeRect(button, { name: "VolumeButtonEdge", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6, stroke: solid("#B88E3A", 0.35), strokeWeight: 1 });
+  volumeIcon(button, {
+    x: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), y: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), muted: muted
+  });
+  // 滑杆三层结构：底层深棕内凹轨道、左侧已滑过亮金填充、滑珠。
+  // 填充从轨道最左端到滑珠中心，满轨高，渐变与进度条填充一致；滑珠压在填充右缘上。
+  const railX = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL;
+  const railY = Math.round((VOLUME_SLOT_H - VOLUME_RAIL_H) / 2);
+  const ratio = Math.max(0, Math.min(1, percent / VOLUME_MAX_PERCENT));
+  const beadX = railX + Math.round((VOLUME_RAIL_W - VOLUME_BEAD) * ratio);
+  rect(slot, {
+    name: "VolumeRail", x: railX, y: railY, w: VOLUME_RAIL_W, h: VOLUME_RAIL_H, radius: 4,
+    fill: gradV([stop(0, "#2B1D12"), stop(1, "#1E140C")]),
+    effects: [shadow("INNER_SHADOW", "#000000", 0.9, 0, 2, 4)]
+  });
+  const fillW = percent === 0 ? 0 : beadX + VOLUME_BEAD / 2 - railX;
+  if (fillW > 0) {
+    rect(slot, {
+      name: "VolumeFill", x: railX, y: railY, w: fillW, h: VOLUME_RAIL_H, radius: 4,
+      fill: gradV([stop(0, "#F3DC9A"), stop(1, "#B88E3A")])
+    });
+  }
+  ellipse(slot, {
+    name: "VolumeBead", x: beadX,
+    y: Math.round((VOLUME_SLOT_H - VOLUME_BEAD) / 2), w: VOLUME_BEAD, h: VOLUME_BEAD,
+    fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+    effects: [shadow("DROP_SHADOW", "#000000", 0.7, 0, 2, 4)]
+  });
+  // 百分比：固定宽度左对齐，位数变化时左缘不抖。
+  silk(slot, percent + "%", {
+    x: railX + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT, middleY: VOLUME_SLOT_H / 2,
+    width: VOLUME_TEXT_W, align: "LEFT", size: 13, font: FONT.mono, color: theme.silk, name: "VolumePercent"
+  });
+  return slot;
+}
+
 // 底部状态栏最终口径：只保留手动踏板和延音保持两项，两项靠左紧挨排布。
 // 第 1 项结束（提示文字右端）到第 2 项灯左端固定留 LED_ITEM_GAP，右侧空间自然留白。
 // 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
+// 音量组画在灯行之后，位置由 bar 外框决定，左侧两盏灯的排布不受影响。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
   const LED_OFFSET = 22;
@@ -1001,6 +1155,12 @@ function assistStatusBar(parent, o) {
   };
   const firstRight = draw(o.items[0], o.x);
   draw(o.items[1], firstRight + LED_ITEM_GAP);
+  if (o.bar) {
+    statusVolumeSlot(parent, {
+      theme: theme, bar: o.bar,
+      percent: o.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : o.volumePercent
+    });
+  }
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。
@@ -1881,7 +2041,61 @@ function buildMain(page, name, w, h, stateName) {
   // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
   // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, items: statusBarItems(S) });
+  assistStatusBar(holder, {
+    theme: THEME_A, x: barX + 28, y: M.statusY + 24,
+    bar: { x: barX, y: M.statusY, w: barW, h: STATUS_H },
+    items: statusBarItems(S),
+    volumePercent: S.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : S.volumePercent
+  });
+  return holder;
+}
+
+// 音量控件细节画板：只画喇叭按钮、滑杆和百分比，三态各一行，导出时放大看声波弧和填充色块。
+function buildVolumeDetailFrame(page, name) {
+  const w = 300;
+  const barH = 60;
+  const labelH = 26;
+  const pad = 16;
+  const h = pad + 3 * (labelH + barH) + pad;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [100, 0, 150];
+  rows.forEach(function (percent, i) {
+    const top = pad + i * (labelH + barH);
+    const barY = top + labelH;
+    silk(holder, percent + "% 状态", { x: 16, y: top, size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeDetailTitle/" + percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + percent, x: 0, y: barY, w: w, h: barH, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 0, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    statusVolumeSlot(holder, { theme: THEME_A, bar: { x: 0, y: barY, w: w, h: barH }, percent: percent });
+  });
+  return holder;
+}
+
+// 底栏音量三态对比画板：同一条底栏构建函数画三条横梁，音量分别是 100%、0%、150%。
+// 三条横梁的灯行排布完全一样，只改音量，用来核对图标、滑珠位置和百分比固定宽度。
+function buildVolumeStatesFrame(page, name) {
+  const w = 1440;
+  const headH = 56;
+  const rowGap = 56;
+  const h = headH + 3 * (STATUS_H + rowGap) + 24;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [
+    { title: "100% 正常：喇叭带两道声波，滑珠在三分之二处", percent: 100 },
+    { title: "0% 静音：喇叭换成叉，滑珠停在最左，轨道略暗", percent: 0 },
+    { title: "150% 最大：滑珠到最右，百分比仍占同一个固定宽度", percent: 150 }
+  ];
+  const barX = 44;
+  const barW = w - 88;
+  rows.forEach(function (row, i) {
+    const top = headH + i * (STATUS_H + rowGap);
+    silk(holder, row.title, { x: barX, y: top - 28, size: 14, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeStateTitle/" + row.percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + row.percent, x: barX, y: top, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    assistStatusBar(holder, {
+      theme: THEME_A, x: barX + 28, y: top + 24,
+      bar: { x: barX, y: top, w: barW, h: STATUS_H },
+      items: statusBarItems(MAIN_STATES.free), volumePercent: row.percent
+    });
+  });
   return holder;
 }
 // 默认键位画板：双手独立音区方案，标明 24 个音符键、左右手独立音区、黑键位置和 5 个保留控制键。
@@ -4319,6 +4533,17 @@ FRAMES["A-17-默认键位"] = buildMappingBoard(page, "A-17-默认键位", MAPPI
 
 // 画布组织：按分区摆位，并画出分区标题、小组标题、画面标注、条件节点和引导线。
 const CANVAS_RESULT = buildCanvas(page, FRAMES);
+
+// 底栏音量三态对比画板不参与分区流程，放在画布下方独立区域。
+const volumeCompare = buildVolumeStatesFrame(page, "A-70-底栏音量三态对比");
+const canvasBottom = CANVAS_RESULT.parts.reduce(function (m, p) { return Math.max(m, p.bottom); }, 0);
+volumeCompare.x = 0;
+volumeCompare.y = canvasBottom + 600;
+
+// 音量控件细节画板同样不进分区流程，放在三态对比画板下方。
+const volumeDetail = buildVolumeDetailFrame(page, "A-71-音量控件细节");
+volumeDetail.x = 0;
+volumeDetail.y = volumeCompare.y + volumeCompare.height + 400;
 
 const CREATED = [];
 for (const p of figma.root.children) {

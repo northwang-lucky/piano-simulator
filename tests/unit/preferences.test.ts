@@ -13,9 +13,12 @@ import {
   DEFAULT_ASSIST_PREFERENCES,
   loadAssistPreferences,
   loadMappingPreferences,
+  loadMasterVolumePercent,
   MAPPING_STORAGE_KEY,
+  MASTER_VOLUME_STORAGE_KEY,
   saveAssistPreferences,
   saveMappingPreferences,
+  saveMasterVolumePercent,
   type AssistPreferences,
   type MappingPreferencesStorage,
 } from "../../src/storage/index.ts";
@@ -126,5 +129,45 @@ describe("辅助功能开关本地持久化", () => {
     clearMappingPreferences(storage);
     expect(loadAssistPreferences(storage)).toEqual(prefs);
     expect(loadMappingPreferences(storage)).toEqual(createDefaultSavedMapping());
+  });
+});
+
+describe("整体音量偏好持久化", () => {
+  it("1..200 整数往返，含 200 上限，与其他 key 独立", () => {
+    const storage = memoryStorage();
+    expect(loadMasterVolumePercent(storage)).toBe(100);
+    for (const percent of [1, 50, 135, 200]) {
+      saveMasterVolumePercent(percent, storage);
+      expect(loadMasterVolumePercent(storage)).toBe(percent);
+    }
+    expect(storage.getItem(MAPPING_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(ASSIST_STORAGE_KEY)).toBeNull();
+  });
+
+  it("0 与越界写入忽略，不覆盖已保存的非零值", () => {
+    const storage = memoryStorage();
+    saveMasterVolumePercent(130, storage);
+    saveMasterVolumePercent(0, storage);
+    saveMasterVolumePercent(201, storage);
+    saveMasterVolumePercent(-1, storage);
+    saveMasterVolumePercent(50.5, storage);
+    expect(loadMasterVolumePercent(storage)).toBe(130);
+  });
+
+  it("坏 JSON、非整数、0、越界与无 storage 均回退 100", () => {
+    expect(loadMasterVolumePercent(null)).toBe(100);
+    for (const raw of ["{broken", "0", "201", "50.5", "null", '"80"']) {
+      expect(loadMasterVolumePercent(memoryStorage({ [MASTER_VOLUME_STORAGE_KEY]: raw }))).toBe(100);
+    }
+  });
+
+  it("getItem 与 setItem 异常只警告，不阻塞", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const brokenRead = { ...memoryStorage(), getItem: () => { throw new Error("denied"); } };
+    expect(loadMasterVolumePercent(brokenRead)).toBe(100);
+    const brokenWrite = { ...memoryStorage(), setItem: () => { throw new Error("quota"); } };
+    expect(() => saveMasterVolumePercent(150, brokenWrite)).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

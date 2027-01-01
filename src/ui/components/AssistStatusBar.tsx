@@ -1,5 +1,10 @@
 import { memo } from "react";
+import type { ReactNode } from "react";
 import { estimateTextWidth, LED_ITEM_GAP, STATUS_HEIGHT } from "../model/layout.ts";
+
+const VOLUME_SLOT_RIGHT = 24;
+const VOLUME_SLOT_HEIGHT = 32;
+const VOLUME_SLOT_Z_INDEX = 2;
 
 export interface AssistStatusItem {
   readonly key: string;
@@ -13,6 +18,8 @@ export interface AssistStatusBarProps {
   readonly y: number;
   readonly width: number;
   readonly items: readonly AssistStatusItem[];
+  /** 右端整体音量插槽：由 PianoApp 组装，左灯行不参与其宽度分配。 */
+  readonly volumeControl?: ReactNode;
 }
 
 /** 估算自然总宽：包含各项内容宽度与项间 LED_ITEM_GAP，保证是否保留 hint 的判断与 flex gap 一致。 */
@@ -26,7 +33,7 @@ function totalNaturalWidth(items: readonly AssistStatusItem[], withHint: boolean
 }
 
 /** 底部状态区：60px 木横梁内左对齐（flex-start）按 LED_ITEM_GAP 紧挨排布当前两项，右侧留白。 */
-export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, items }: AssistStatusBarProps) {
+export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, items, volumeControl }: AssistStatusBarProps) {
   const span = width - 56;
   const fontSize = totalNaturalWidth(items, false, 13) > span ? 12 : 13;
   const withHint = totalNaturalWidth(items, true, fontSize) <= span;
@@ -66,6 +73,20 @@ export const AssistStatusBar = memo(function AssistStatusBar({ x, y, width, item
           </div>
         ))}
       </div>
+      {volumeControl !== undefined && volumeControl !== null && (
+        <div
+          className="status-volume-slot"
+          style={{
+            position: "absolute",
+            right: VOLUME_SLOT_RIGHT,
+            top: (STATUS_HEIGHT - VOLUME_SLOT_HEIGHT) / 2,
+            zIndex: VOLUME_SLOT_Z_INDEX,
+          }}
+          data-volume-slot="true"
+        >
+          {volumeControl}
+        </div>
+      )}
     </div>
   );
 });

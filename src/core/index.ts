@@ -10,3 +10,4 @@ export * from "./mapping/out-of-scope.ts";
 export * from "./events/model.ts";
 export * from "./events/reconstruct.ts";
 export * from "./sustain/sustain.ts";
+export * from "./volume/master-volume.ts";

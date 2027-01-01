@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PianoAudioEngine, loadSampleSet, SampleLoadError } from "../../audio/index.ts";
 import type { LoadedSampleSet } from "../../audio/index.ts";
+import {
+  MASTER_VOLUME_DEFAULT_PERCENT, MASTER_VOLUME_MAX_PERCENT, MASTER_VOLUME_MIN_PERCENT, normalizeMasterVolumePercent,
+} from "../../core/index.ts";
+import { loadMasterVolumePercent, saveMasterVolumePercent } from "../../storage/index.ts";
 
 type AudioContextConstructor = new (contextOptions?: AudioContextOptions) => AudioContext;
 
@@ -52,6 +56,12 @@ export interface PianoAudioController {
   readonly setEnginePedal: (down: boolean) => void;
   readonly releaseAllSounds: () => void;
   readonly redetectAudio: () => void;
+  /** 当前整体音量百分比（0–200），静音为 0。 */
+  readonly masterVolumePercent: number;
+  /** 设置整体音量：更新 ref/state 并对现有引擎平滑生效，非零立即持久化，0% 不写存储。 */
+  readonly setMasterVolumePercent: (percent: number) => void;
+  /** 切换静音：非零时记为恢复目标并置 0，0% 时恢复最近非零值。 */
+  readonly toggleMasterMute: () => void;
 }
 
 /** 音频生命周期：只在浏览器支持时创建 AudioContext，采样自托管异步加载，真实手势里 resume。 */
@@ -63,6 +73,12 @@ export function usePianoAudio(): PianoAudioController {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  // 惰性初始化只读一次本地非零音量偏好；ref 始终保存最新目标百分比供异步采样完成时读取。
+  const [masterVolumePercent, setMasterVolumePercentState] = useState<number>(() => loadMasterVolumePercent());
+  const masterVolumePercentRef = useRef<number>(masterVolumePercent);
+  const lastNonZeroPercentRef = useRef<number>(
+    masterVolumePercent > MASTER_VOLUME_MIN_PERCENT ? masterVolumePercent : MASTER_VOLUME_DEFAULT_PERCENT,
+  );
 
   const contextRef = useRef<AudioContext | null>(null);
   const engineRef = useRef<PianoAudioEngine | null>(null);
@@ -107,8 +123,11 @@ export function usePianoAudio(): PianoAudioController {
           return;
         }
         sampleSetRef.current = sampleSet;
-        engineRef.current = new PianoAudioEngine({ context, sampleSet });
-        engineRef.current.setPedal(pedalRef.current);
+        const engine = new PianoAudioEngine({ context, sampleSet });
+        // 新引擎先按最新 ref 立即对齐总音量，再置 samplesReady，避免采样延迟加载期间先按默认音量冲一声。
+        engine.setMasterVolume(masterVolumePercentRef.current, { immediate: true });
+        engineRef.current = engine;
+        engine.setPedal(pedalRef.current);
         setSamplesReady(true);
       })
       .catch((cause: unknown) => {
@@ -169,6 +188,32 @@ export function usePianoAudio(): PianoAudioController {
     engineRef.current?.releaseAll();
   }, []);
 
+  // 只更新 ref/state 与现有引擎平滑增益（setTargetAtTime 在引擎内完成），绝不重建 AudioContext 或引擎。
+  const setMasterVolumePercent = useCallback((percent: number): void => {
+    const next = normalizeMasterVolumePercent(percent);
+    masterVolumePercentRef.current = next;
+    setMasterVolumePercentState(next);
+    engineRef.current?.setMasterVolume(next);
+    if (next > MASTER_VOLUME_MIN_PERCENT) {
+      lastNonZeroPercentRef.current = next;
+      saveMasterVolumePercent(next);
+    }
+  }, []);
+
+  const toggleMasterMute = useCallback((): void => {
+    const current = masterVolumePercentRef.current;
+    if (current > MASTER_VOLUME_MIN_PERCENT) {
+      lastNonZeroPercentRef.current = current;
+      setMasterVolumePercent(MASTER_VOLUME_MIN_PERCENT);
+      return;
+    }
+    const normalizedRestore = normalizeMasterVolumePercent(lastNonZeroPercentRef.current);
+    const restore = normalizedRestore >= 1 && normalizedRestore <= MASTER_VOLUME_MAX_PERCENT
+      ? normalizedRestore
+      : MASTER_VOLUME_DEFAULT_PERCENT;
+    setMasterVolumePercent(restore);
+  }, [setMasterVolumePercent]);
+
   const redetectAudio = useCallback(() => {
     setConstructorAvailable(resolveAudioContextConstructor() !== null);
     setLoadAttempt((value) => value + 1);
@@ -189,5 +234,8 @@ export function usePianoAudio(): PianoAudioController {
     setEnginePedal,
     releaseAllSounds,
     redetectAudio,
+    masterVolumePercent,
+    setMasterVolumePercent,
+    toggleMasterMute,
   };
 }

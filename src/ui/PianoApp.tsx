@@ -30,6 +30,7 @@ import { ControlBars } from "./components/ControlBars.tsx";
 import { PianoKeyboard } from "./components/PianoKeyboard.tsx";
 import { ScoreScreen } from "./components/ScoreScreen.tsx";
 import { AssistStatusBar } from "./components/AssistStatusBar.tsx";
+import { MasterVolumeControl } from "./components/MasterVolumeControl.tsx";
 import { StageCOverlays } from "./components/StageCOverlays.tsx";
 import { ImportScorePanel } from "./panels/ImportScorePanel.tsx";
 import { TrackSelectPanel } from "./panels/TrackSelectPanel.tsx";
@@ -440,7 +441,19 @@ export function PianoApp({ topInset = 0 }: PianoAppProps = {}) {
         compensatedPitches={assist.compensatedPitches}
       />
 
-      <AssistStatusBar x={layout.side} y={layout.statusY} width={layout.keysW} items={statusItems} />
+      <AssistStatusBar
+        x={layout.side}
+        y={layout.statusY}
+        width={layout.keysW}
+        items={statusItems}
+        volumeControl={(
+          <MasterVolumeControl
+            percent={audio.masterVolumePercent}
+            onSetPercent={audio.setMasterVolumePercent}
+            onToggleMute={audio.toggleMasterMute}
+          />
+        )}
+      />
 
       {showAudioToast && audioToastText !== null && (
         <div className="audio-error-toast" role="alert">

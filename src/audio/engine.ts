@@ -1,4 +1,13 @@
-import { CROSSFADE_SECONDS, MAX_VOICES, RELEASE_TAIL_SECONDS } from "../core/index.ts";
+import {
+  CROSSFADE_SECONDS,
+  MASTER_VOLUME_DEFAULT_GAIN,
+  MASTER_VOLUME_DEFAULT_PERCENT,
+  MASTER_VOLUME_SMOOTH_TIME_CONSTANT_SEC,
+  MAX_VOICES,
+  RELEASE_TAIL_SECONDS,
+  masterVolumeGain,
+  normalizeMasterVolumePercent,
+} from "../core/index.ts";
 import { selectSampleAsset, type LoadedSampleSet } from "./sample-set.ts";
 import { PianoVoice, type VoiceStartParams } from "./voice.ts";
 
@@ -35,12 +44,22 @@ export interface ScheduleAutoNoteParams {
   readonly endAt: number;
 }
 
+export interface SetMasterVolumeOptions {
+  readonly immediate?: boolean;
+}
+
 const RETRIGGER_CROSSFADE_SECONDS = 0.02;
+
+function isOfflineAudioContext(context: BaseAudioContext): boolean {
+  return typeof (context as Partial<OfflineAudioContext>).startRendering === "function";
+}
 
 export class PianoAudioEngine {
   private readonly context: BaseAudioContext;
   private readonly sampleSet: LoadedSampleSet;
-  private readonly destination: AudioNode;
+  private readonly masterGain: GainNode | null;
+  private readonly voiceDestination: AudioNode;
+  private masterVolumePercent = MASTER_VOLUME_DEFAULT_PERCENT;
   private readonly maxVoices: number;
   private readonly releaseTailSeconds: number;
   private readonly crossfadeSeconds: number;
@@ -51,7 +70,17 @@ export class PianoAudioEngine {
   constructor(params: PianoAudioEngineParams) {
     this.context = params.context;
     this.sampleSet = params.sampleSet;
-    this.destination = params.destination ?? params.context.destination;
+    const destination = params.destination ?? params.context.destination;
+    this.voiceDestination = destination;
+    // 实时演奏经 masterGain 统一受控；离线导出自动旁路，保持与改动前音频图位级一致。
+    const useMasterGain = !isOfflineAudioContext(params.context);
+    this.masterGain = useMasterGain ? params.context.createGain() : null;
+    if (this.masterGain !== null) {
+      this.masterGain.channelCount = 2;
+      this.masterGain.channelCountMode = "explicit";
+      this.masterGain.gain.value = MASTER_VOLUME_DEFAULT_GAIN;
+      this.masterGain.connect(destination);
+    }
     this.maxVoices = params.maxVoices ?? MAX_VOICES;
     this.releaseTailSeconds = params.releaseTailSeconds ?? RELEASE_TAIL_SECONDS;
     this.crossfadeSeconds = params.crossfadeSeconds ?? CROSSFADE_SECONDS;
@@ -77,7 +106,7 @@ export class PianoAudioEngine {
       sampleOffset: params.sampleOffset ?? 0,
       rootMidi: asset.rootMidi,
     };
-    const voice = new PianoVoice(this.context, startParams, buffer, this.destination);
+    const voice = new PianoVoice(this.context, startParams, buffer, this.masterGain ?? this.voiceDestination);
     this.voices.push(voice);
     return voice;
   }
@@ -174,6 +203,28 @@ export class PianoAudioEngine {
 
   getPedalDown(): boolean {
     return this.pedalDown;
+  }
+
+  /** 设置整体音量：默认 20ms 平滑过渡，immediate 直接.setValueAtTime；离线旁路时不改音频图。 */
+  setMasterVolume(percent: number, options: SetMasterVolumeOptions = {}): void {
+    const normalized = normalizeMasterVolumePercent(percent);
+    this.masterVolumePercent = normalized;
+    if (this.masterGain === null) {
+      return;
+    }
+    const gain = masterVolumeGain(normalized);
+    const now = this.context.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    if (options.immediate === true) {
+      this.masterGain.gain.setValueAtTime(gain, now);
+    } else {
+      this.masterGain.gain.setTargetAtTime(gain, now, MASTER_VOLUME_SMOOTH_TIME_CONSTANT_SEC);
+    }
+  }
+
+  /** 返回当前目标百分比，供 UI 状态核对。 */
+  getMasterVolumePercent(): number {
+    return this.masterVolumePercent;
   }
 
   /** 重建已松开但仍受延音的 voice：按剩余衰减时间释放并移出活跃列表。 */

@@ -180,6 +180,60 @@ function buildMain(page, name, w, h, stateName) {
   // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
   // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, items: statusBarItems(S) });
+  assistStatusBar(holder, {
+    theme: THEME_A, x: barX + 28, y: M.statusY + 24,
+    bar: { x: barX, y: M.statusY, w: barW, h: STATUS_H },
+    items: statusBarItems(S),
+    volumePercent: S.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : S.volumePercent
+  });
+  return holder;
+}
+
+// 音量控件细节画板：只画喇叭按钮、滑杆和百分比，三态各一行，导出时放大看声波弧和填充色块。
+function buildVolumeDetailFrame(page, name) {
+  const w = 300;
+  const barH = 60;
+  const labelH = 26;
+  const pad = 16;
+  const h = pad + 3 * (labelH + barH) + pad;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [100, 0, 150];
+  rows.forEach(function (percent, i) {
+    const top = pad + i * (labelH + barH);
+    const barY = top + labelH;
+    silk(holder, percent + "% 状态", { x: 16, y: top, size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeDetailTitle/" + percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + percent, x: 0, y: barY, w: w, h: barH, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 0, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    statusVolumeSlot(holder, { theme: THEME_A, bar: { x: 0, y: barY, w: w, h: barH }, percent: percent });
+  });
+  return holder;
+}
+
+// 底栏音量三态对比画板：同一条底栏构建函数画三条横梁，音量分别是 100%、0%、150%。
+// 三条横梁的灯行排布完全一样，只改音量，用来核对图标、滑珠位置和百分比固定宽度。
+function buildVolumeStatesFrame(page, name) {
+  const w = 1440;
+  const headH = 56;
+  const rowGap = 56;
+  const h = headH + 3 * (STATUS_H + rowGap) + 24;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [
+    { title: "100% 正常：喇叭带两道声波，滑珠在三分之二处", percent: 100 },
+    { title: "0% 静音：喇叭换成叉，滑珠停在最左，轨道略暗", percent: 0 },
+    { title: "150% 最大：滑珠到最右，百分比仍占同一个固定宽度", percent: 150 }
+  ];
+  const barX = 44;
+  const barW = w - 88;
+  rows.forEach(function (row, i) {
+    const top = headH + i * (STATUS_H + rowGap);
+    silk(holder, row.title, { x: barX, y: top - 28, size: 14, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeStateTitle/" + row.percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + row.percent, x: barX, y: top, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    assistStatusBar(holder, {
+      theme: THEME_A, x: barX + 28, y: top + 24,
+      bar: { x: barX, y: top, w: barW, h: STATUS_H },
+      items: statusBarItems(MAIN_STATES.free), volumePercent: row.percent
+    });
+  });
   return holder;
 }

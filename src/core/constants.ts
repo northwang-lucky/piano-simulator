@@ -43,6 +43,13 @@ export const PEDAL_MAX_HOLD_BEATS = 2;
 export const PEDAL_LIFT_GAP_BEAT_RATIO = 0.5;
 export const PEDAL_BEAT_EPSILON = 1e-4;
 
+// 整体音量：0–200% 线性倍数与平滑时间常数。
+export const MASTER_VOLUME_MIN_PERCENT = 0;
+export const MASTER_VOLUME_MAX_PERCENT = 200;
+export const MASTER_VOLUME_DEFAULT_PERCENT = 100;
+export const MASTER_VOLUME_DEFAULT_GAIN = 1;
+export const MASTER_VOLUME_SMOOTH_TIME_CONSTANT_SEC = 0.02;
+
 export const BLACK_KEY_PITCH_CLASSES: ReadonlySet<number> = new Set([1, 3, 6, 8, 10]);
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 
