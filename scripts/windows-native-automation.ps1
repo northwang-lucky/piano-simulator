@@ -6,8 +6,7 @@ param(
   [int]$Y = 0
 )
 
-# Windows 原生窗口辅助工具：用 DWM 可见外框矩形精确截屏（含 titleBarOverlay 原生按钮），
-# 并用 user32 真实鼠标事件点击原生三钮坐标。仅由 CI 或本地显式调用。
+# Windows 原生窗口辅助：DWM 可见外框纯截屏（不含窗口消息调用）+ user32 真实鼠标点击。
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
@@ -33,9 +32,6 @@ public static class WinAuto {
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-    [DllImport("user32.dll")]
     public static extern bool SetCursorPos(int X, int Y);
 
     [DllImport("user32.dll")]
@@ -44,18 +40,17 @@ public static class WinAuto {
 "@
 
 $DWMWA_EXTENDED_FRAME_BOUNDS = 9
-$SW_RESTORE = 9
 $MOUSEEVENTF_LEFTDOWN = 0x0002
 $MOUSEEVENTF_LEFTUP = 0x0004
 
 function Get-MainHwnd {
-    $deadline = (Get-Date).AddSeconds(15)
+    $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
         $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
         if ($null -ne $proc -and $proc.MainWindowHandle -ne [IntPtr]::Zero) {
             return $proc.MainWindowHandle
         }
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds 200
     }
     throw "Main window handle not found for PID $ProcessId"
 }
@@ -86,17 +81,13 @@ switch ($Action) {
     }
     "focus" {
         $hwnd = Get-MainHwnd
-        [void][WinAuto]::ShowWindow($hwnd, $SW_RESTORE)
         [void][WinAuto]::SetForegroundWindow($hwnd)
-        Start-Sleep -Milliseconds 200
-        Write-Output "focused"
+        Write-Output "focus-requested"
         break
     }
     "capture" {
         if ([string]::IsNullOrEmpty($OutFile)) { throw "OutFile required for capture" }
         $hwnd = Get-MainHwnd
-        [void][WinAuto]::SetForegroundWindow($hwnd)
-        Start-Sleep -Milliseconds 300
         $r = Get-VisibleRect $hwnd
         $w = $r.Right - $r.Left
         $h = $r.Bottom - $r.Top
@@ -119,11 +110,9 @@ switch ($Action) {
         [WinAuto]::mouse_event($MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [IntPtr]::Zero)
         Start-Sleep -Milliseconds 50
         [WinAuto]::mouse_event($MOUSEEVENTF_LEFTUP, 0, 0, 0, [IntPtr]::Zero)
-        Start-Sleep -Milliseconds 100
+        Start-Sleep -Milliseconds 80
         Write-Output "clicked $X,$Y"
         break
     }
-    default {
-        throw "Unknown Action: $Action"
-    }
+    default { throw "Unknown Action: $Action" }
 }

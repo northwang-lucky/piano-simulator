@@ -35,6 +35,10 @@ jobs:
         shell: bash
         run: node node_modules/electron/install.js
 
+      - name: Set interactive display resolution to 1920x1080
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows-set-resolution.ps1 -Width 1920 -Height 1080
+
       - name: Build renderer bundle
         run: npm run build
 
