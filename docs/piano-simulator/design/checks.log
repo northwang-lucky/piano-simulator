@@ -1,36 +1,388 @@
-$ openpencil export ui.fig --node 1065753729:2 -f png -s 1 -o previews/preview.png
-✓ Exported /Users/bytedance/.minimax/agents/mavis/miniapps/minimax-bot/piano-simulator/docs/piano-simulator/design/previews/preview.png (154.6 KB)
-✓ Target: node 1065753729:2
-exit=0
+# ---- 批次设计增量：第二排 8 按钮 + 分割线、自动演奏、区间练习、3 秒倒计时、播放文案 ----
+# 记录时间：2026-12-31 12:28:02
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 86
+
 $ openpencil info ui.fig --json
+exit=0
 {
   "pages": [
     {
-      "id": "1065753729:1",
+      "id": "588493922:1",
       "name": "方向一 写实木质",
-      "nodes": 100103
+      "nodes": 114939
     }
   ],
-  "totalNodes": 100103,
+  "totalNodes": 114939,
   "types": {
-    "FRAME": 10841,
-    "RECTANGLE": 79204,
-    "TEXT": 6594,
-    "ELLIPSE": 3107,
-    "VECTOR": 357
+    "FRAME": 12712,
+    "RECTANGLE": 89758,
+    "TEXT": 7607,
+    "ELLIPSE": 4283,
+    "VECTOR": 579
   },
   "fonts": [
     "JetBrains Mono",
     "Noto Sans SC"
   ]
 }
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
 exit=0
-$ bash -n authoring/build.sh
+
+# lint 报告摘要（读取 lint-report.json）
+error=0 warning=0 info=30697（读取报告里的 errorCount / warningCount / infoCount）
+{'prefer-auto-layout': 12288, 'effect-style-required': 15633, 'pixel-perfect': 1079, 'consistent-radius': 1697}
+
+# 构建结果摘要（读取 authoring/node-ids.json）
+画板 86 个，分区 14 个，小组 28 个
+引导线布通 121 条，未布通 0 条
+
+# 受影响预览导出到 /tmp/piano-batch-ui/（不进仓库）
+$ openpencil export ui.fig --node 588493922:2321 -f png -s 1 -o /tmp/piano-batch-ui/A-01-1024x720 主界面.png
 exit=0
-$ bash -n authoring/export-overview.sh
+$ openpencil export ui.fig --node 588493922:2 -f png -s 1 -o /tmp/piano-batch-ui/A-01-1440x900 主界面.png
 exit=0
-$ bash -n authoring/export-previews.sh
+$ openpencil export ui.fig --node 588493922:7221 -f png -s 1 -o /tmp/piano-batch-ui/A-04-录制中.png
 exit=0
-$ bash -n authoring/verify.sh
+$ openpencil export ui.fig --node 588493922:35384 -f png -s 1 -o /tmp/piano-batch-ui/A-59-载入完成待播放.png
 exit=0
-checks done
+$ openpencil export ui.fig --node 588493922:36613 -f png -s 1 -o /tmp/piano-batch-ui/A-60-播放倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:37843 -f png -s 1 -o /tmp/piano-batch-ui/A-61-继续倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:39061 -f png -s 1 -o /tmp/piano-batch-ui/A-62-重新开始倒计时.png
+exit=0
+$ openpencil export ui.fig --node 588493922:40292 -f png -s 1 -o /tmp/piano-batch-ui/A-63-自动演奏中.png
+exit=0
+$ openpencil export ui.fig --node 588493922:41523 -f png -s 1 -o /tmp/piano-batch-ui/A-64-区间练习中.png
+exit=0
+$ openpencil export ui.fig --node 588493922:42753 -f png -s 1 -o /tmp/piano-batch-ui/A-65-区间练习回到起点.png
+exit=0
+$ openpencil export ui.fig --node 588493922:110576 -f png -s 1 -o /tmp/piano-batch-ui/A-66-区间练习设置-1024.png
+exit=0
+$ openpencil export ui.fig --node 588493922:111889 -f png -s 1 -o /tmp/piano-batch-ui/A-67-区间练习范围非法.png
+exit=0
+
+# 只读量取第二排几何（eval，不带 -w/-o）
+$ openpencil eval ui.fig --stdin < /tmp/piano-bar2-measure.js --json
+exit=0
+A-01-1440x900 主界面（宽 1440，横梁二 y=530）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 x=384 w=72 h=66｜文字 录制 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=1112 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=1252 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→440，RangeChip/左手-manual→8
+A-01-1024x720 主界面（宽 1024，横梁二 y=401）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 x=384 w=72 h=66｜文字 录制 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=696 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=836 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→24，RangeChip/左手-manual→8
+A-04-录制中（宽 1440，横梁二 y=530）
+  Labeled/自动演奏 x=56 w=72 h=66｜文字 自动演奏 宽 72
+  Labeled/自由跟弹 x=128 w=72 h=66｜文字 自由跟弹 宽 72
+  Labeled/等待模式 x=200 w=72 h=66｜文字 等待模式 宽 72
+  Labeled/区间练习 x=272 w=72 h=66｜文字 区间练习 宽 72
+  Bar2Divider x=363 w=2 h=44
+  Labeled/录制 00:12 x=384 w=72 h=66｜文字 录制 00:12 宽 72
+  Labeled/录音记录 x=456 w=72 h=66｜文字 录音记录 宽 72
+  Labeled/辅助功能 x=528 w=72 h=66｜文字 辅助功能 宽 72
+  Labeled/按键映射 x=600 w=72 h=66｜文字 按键映射 宽 72
+  RangeChip/左手-manual x=1112 w=132 h=60｜文字 左手 宽 25 / 手动 宽 56 / C3–B3 宽 46
+  RangeChip/右手-manual x=1252 w=132 h=60｜文字 右手 宽 25 / 手动 宽 56 / C4–B4 宽 46
+  间隔：Labeled/自动演奏→0，Labeled/自由跟弹→0，Labeled/等待模式→0，Labeled/区间练习→19，Bar2Divider→19，Labeled/录制 00:12→0，Labeled/录音记录→0，Labeled/辅助功能→0，Labeled/按键映射→440，RangeChip/左手-manual→8
+
+# 导出文件清单
+total 4440
+drwxr-xr-x@  14 bytedance  wheel     448 12月 31 12:24 .
+drwxrwxrwt  455 root       wheel   14560 12月 31 12:29 ..
+-rw-r--r--@   1 bytedance  wheel  139301 12月 31 12:28 A-01-1024x720 主界面.png
+-rw-r--r--@   1 bytedance  wheel  166226 12月 31 12:28 A-01-1440x900 主界面.png
+-rw-r--r--@   1 bytedance  wheel  190009 12月 31 12:28 A-04-录制中.png
+-rw-r--r--@   1 bytedance  wheel  189331 12月 31 12:28 A-59-载入完成待播放.png
+-rw-r--r--@   1 bytedance  wheel  199669 12月 31 12:28 A-60-播放倒计时.png
+-rw-r--r--@   1 bytedance  wheel  191228 12月 31 12:29 A-61-继续倒计时.png
+-rw-r--r--@   1 bytedance  wheel  201881 12月 31 12:29 A-62-重新开始倒计时.png
+-rw-r--r--@   1 bytedance  wheel  206488 12月 31 12:29 A-63-自动演奏中.png
+-rw-r--r--@   1 bytedance  wheel  200062 12月 31 12:29 A-64-区间练习中.png
+-rw-r--r--@   1 bytedance  wheel  195433 12月 31 12:29 A-65-区间练习回到起点.png
+-rw-r--r--@   1 bytedance  wheel  159961 12月 31 12:29 A-66-区间练习设置-1024.png
+-rw-r--r--@   1 bytedance  wheel  206680 12月 31 12:29 A-67-区间练习范围非法.png
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# 目视核对补记（2026-12-31，design.md 更新后）
+# 方法：读 /tmp/piano-batch-ui/ 的导出图，没有执行新的 OpenPencil 命令
+A-61-继续倒计时：圆盘数字 2，提示条「倒计时 3 秒：结束后从原进度继续」，左上「已暂停 · 00:18」，进度 00:18 → 符合预期
+A-62-重新开始倒计时：圆盘数字 1，提示条「倒计时 3 秒：结束后从曲谱开头重新开始」，进度回到 00:00 / 00:56 → 符合预期
+A-64-区间练习中：进度 0.05、时间 00:03 / 00:56，提示条写明只判定第 1–4 小节、弹完回到第 1 小节 → 符合预期
+A-65-区间练习回到起点：提示条「已回到第 1 小节 · 第 2 轮」，进度回到起点，没有倒计时叠层 → 符合预期
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r21）
+行数 509，章节 1 至 18，新增第 12 节「自动演奏、区间练习与开始倒计时」
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json
+
+# ---- A-67 定稿微调（用户已确认 r21，只改 A-67）----
+# 记录时间：2026-12-31 13:08
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 86
+
+$ openpencil eval ui.fig --stdin --json（只读检查 A-67 子树）
+exit=0
+SelectValue/start = 「第 8 小节」；SelectValue/end = 「第 8 小节」
+RangeClampNote = 「已自动调整结束小节为第 8 小节」，填充 #F5A623
+红色描边（#E5484D / #FF9A9A）节点 0 个；PanelRowEdge 节点 0 个
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，114938 个节点；FRAME 12712、RECTANGLE 89757、TEXT 7607、ELLIPSE 4283、VECTOR 579
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30696
+{'effect-style-required': 15633, 'prefer-auto-layout': 12288, 'consistent-radius': 1696, 'pixel-perfect': 1079}
+
+$ openpencil export ui.fig --node 1694350385:111889 -f png -s 1 -o /tmp/piano-batch-ui/A-67-区间练习范围非法.png
+exit=0
+✓ Exported /tmp/piano-batch-ui/A-67-区间练习范围非法.png (198.0 KB)
+
+# 目视核对补记（2026-12-31，A-67 重导后）
+# 方法：读 /tmp/piano-batch-ui/A-67-区间练习范围非法.png，没有执行新的 OpenPencil 命令
+A-67：起始小节与结束小节下拉框都显示「第 8 小节」；两行没有红色描边；提示行是琥珀色「已自动调整结束小节为第 8 小节」，N=8 与画板收敛值一致 → 符合预期
+底部辅助指示灯仍显示各开关配置（手动踏板 未踩下／自动升降调 关闭／延音模式 关闭／自动黑键 关闭／超范围自动代弹 关闭／延音未保持），没有置灰态 → 符合预期
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r21，新增 1.7 小节，同步第 4、12.3、12.5、15、16 节）
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json；没有全量导出，没有运行自定义设计检查
+
+# ---- 力度批次阶段一 UI 增量（r22）----
+# 记录时间：2026-12-31 16:45
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/velocity-batch-spec.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/velocity-batch/design/
+
+$ bash authoring/build.sh
+eval exit=0
+frames: 86
+
+$ openpencil eval ui.fig --stdin --json（只读量取 A-55-辅助模式配置-1024 几何与底灯）
+exit=0
+窗口 1024×720；面板 620×696，窗口内 x=202 y=12，完整不越界
+「完成」按钮 132×40，窗口内 y=644，底边 684，不裁切
+PanelRow 五行：transpose / sustain / black / outOfScope / autoKeyVelocity
+底灯 Led 节点 6 个（A-55、A-55-1024、A-56、A-58 均为 6 个）
+面板内文字越界 0 处
+
+$ openpencil eval ui.fig --stdin --json（只读检查 A-63 与三张倒计时）
+exit=0
+A-63：屏内提示卡节点 0 个；保留 infoLine、targetLine「目标 C4 E4 G4 · 由系统自动演奏」、BarHint
+A-60 / A-61 / A-62：CountdownScrim、CountdownGlow、CountdownPlate、CountdownRing、CountdownNumber 齐备；CountdownNote 0 个；「即将开始」0 处
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115054 个节点；FRAME 12719、RECTANGLE 89856、TEXT 7613、ELLIPSE 4283、VECTOR 583
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30707
+{'effect-style-required': 15633, 'prefer-auto-layout': 12295, 'consistent-radius': 1700, 'pixel-perfect': 1079}
+
+# 受影响预览导出到仓库外（8 张，全部 exit=0）
+$ openpencil export ui.fig --node 459749335:40289 -f png -s 1 -o .../velocity-batch/design/A-63-自动演奏中.png   exit=0
+$ openpencil export ui.fig --node 459749335:36613 -f png -s 1 -o .../velocity-batch/design/A-60-播放倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:37842 -f png -s 1 -o .../velocity-batch/design/A-61-继续倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:39059 -f png -s 1 -o .../velocity-batch/design/A-62-重新开始倒计时.png   exit=0
+$ openpencil export ui.fig --node 459749335:103159 -f png -s 1 -o .../velocity-batch/design/A-55-辅助模式配置.png   exit=0
+$ openpencil export ui.fig --node 459749335:104710 -f png -s 1 -o .../velocity-batch/design/A-55-辅助模式配置-1024.png   exit=0
+$ openpencil export ui.fig --node 459749335:106154 -f png -s 1 -o .../velocity-batch/design/A-56-辅助模式全部开启.png   exit=0
+$ openpencil export ui.fig --node 459749335:107711 -f png -s 1 -o .../velocity-batch/design/A-58-辅助模式延音下拉展开.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+A-63：屏内无提示卡，下落音符无遮挡，左上信息行、目标行、第二排提示完整 → 符合预期
+A-60 / A-61 / A-62：只有黄铜圆盘与大数字 3 / 2 / 1，没有「即将开始」 → 符合预期
+A-55 / A-55-1024：五行 select，第 5 行「自动按键力度」默认关闭，面板与「完成」按钮完整 → 符合预期
+A-56：五项全部开启，底部仍是六个指示灯 → 符合预期
+A-58：延音菜单三项完整展开，不超出弹窗 → 符合预期
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# design.md 原地更新
+$ 原地更新 docs/piano-simulator/design/design.md（r22，新增 1.8、第 19、20 节，同步第 5、6、11、12.2、12.4、17、18 节）
+没有执行任何 Git 操作；没有新增版本目录、第二个 .fig 或 manifest.json；没有全量导出，没有运行自定义设计检查；仓库内没有生成 docs/piano-simulator/verification/
+# ---- 最终合并设计清理（附录 B 与附录 C 定稿）----
+# 记录时间：2026-12-31 17:23
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/velocity-batch-spec.md（正文 + 附录 B + 附录 C）
+# 改动范围：只有 docs/piano-simulator/design/
+
+# 源码清理
+layout.js：删掉方向 D 的 STATUS_* 常量、statusCapsule、statusBarRow 和方向 D 版 assistStatusBar，改为最终两项版 assistStatusBar
+main-build.js：statusBarSpec 改为 statusBarItems（pedal、sustainHeld 两项；回放时 pedal 提示为「录音」）
+main.js：删掉 statusCombo；wait、rangePractice、rangeLoop 三个状态不再出 card
+entry.js：删掉 STATUS_BAR_FRAMES（A-68、A-69 两张方向 D 画板）；STATE_SNAPSHOT 字段改为 statusItems
+canvas-plan.js：删掉条件节点 C13、分区 P15、引导线 F124、F125
+panel-assist.js：只改注释口径，第 5 行与 620×696 面板尺寸未改
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 86
+分区 14 个，小组 28 个，引导线布通 121 条，未布通 0 条
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，113879 个节点；FRAME 12716、RECTANGLE 89853、TEXT 7108、ELLIPSE 3619、VECTOR 583
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=29532
+{'effect-style-required': 14793, 'prefer-auto-layout': 12292, 'consistent-radius': 1700, 'pixel-perfect': 747}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；Led 2 个；文字 手动踏板 未踩下 / 空格 / 延音未保持，右项右端 952，在栏内
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；Led 2 个；右项右端 1368，在栏内
+A-18-回放中：手动踏板 已踩下 + 提示「录音」+ 延音保持中；Led 2 个
+A-55 / A-55-1024 / A-56：底栏只有两项；A-56 延音保持中
+A-55-辅助模式配置-1024：ModalPanel 620×696，窗口内 x=202 y=12，完整不越界；PanelRow 五行 transpose / sustain / black / outOfScope / autoKeyVelocity；SelectValue/autoKeyVelocity = 关闭（A-56 为 开启）
+提示卡 HintBar：A-02-等待模式 0、A-63-自动演奏中 0、A-64-区间练习中 0、A-65-区间练习回到起点 0
+A-65 保留信息行「第 2 轮」与目标行「回到区间起点」
+A-03-按错反馈 1 张、A-59-载入完成待播放 1 张、A-18-回放中 1 张（非模式卡，按口径保留）
+A-60-播放倒计时：CountdownNote 0 个，「即将开始」0 处
+13 张画板里 StatusCapsule / StatusGroup / StatusDivider 一类残留节点 0 个
+
+# 残留检查
+design/authoring/src：搜索 方向 D / 标签带 / 胶囊 / 六个指示灯 / 第 7 灯 / statusCapsule / statusBarSpec / statusCombo / A-68 / A-69 / C13 / P15 / F124 / F125 → 无匹配
+design.md：同样的词只出现在第 21 节（第 602–606、635、637 行），用于记录删除动作，不是现行口径
+第 227 行「底部仍是六个指示灯」属于 16:45 那批 r22 记录的历史描述，本轮没有改写
+
+# 仓库内 PNG 清单（应只有 1 张，不含 node_modules）
+./docs/piano-simulator/design/previews/preview.png
+
+# 仓库内没有 docs/piano-simulator/verification/；没有新增 manifest 或第二个设计文件
+# 本轮没有执行任何 Git 写操作
+
+# ---- r23 底栏与延音设计同步 ----
+openpencil info ui.fig --json：exit 0，113879 个节点。
+openpencil lint ui.fig --preset recommended --json：exit 0，error 0、warning 0、info 29532。
+openpencil eval ui.fig --stdin --json：exit 0，A-01 两尺寸底栏间距均为 32px；1440 为 162−22−108，1024 为 3402−22−3348。
+说明：字体网络回退导致文字宽度为 0，但 x 坐标差值有效；真实浏览器外框间距已量得 32px。
+# ---- 整体音量阶段一设计（底栏右端音量组）----
+# 记录时间：2027-01-01 16:10
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/master-volume-spec.md
+# 设计说明：docs/master-volume/design/design.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/master-volume/stage1-design/
+
+# 源码改动（只改 docs/piano-simulator/design/authoring/src）
+icons.js：新增 volume 与 volumeMute 两个矢量图标，音量范围常量 0/150/100
+layout.js：新增 statusVolumeSlot 与音量组几何常量；assistStatusBar 在灯行之后画音量组
+main-build.js：底栏调用补 bar 外框与 volumePercent；新增 buildVolumeStatesFrame
+entry.js：画布下方新增 A-70-底栏音量三态对比，不进分区流程
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 87
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115006 个节点；FRAME 12979、RECTANGLE 90265、TEXT 7206、ELLIPSE 3717、VECTOR 839
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30259
+{'effect-style-required': 15158, 'prefer-auto-layout': 12555, 'consistent-radius': 1700, 'pixel-perfect': 846}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；音量组 x=704 y=658 252×32；right=24；最后灯右缘 347；净间距 357；外框在栏内
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；音量组 x=1120 y=838 252×32；right=24；最后灯右缘 347；净间距 773；外框在栏内
+喇叭按钮 32×32；滑杆轨道 152×8；滑珠 16；百分比框宽 46
+A-70-底栏音量三态对比：100% 滑珠 x=1253；0% 轨道变暗、滑珠 x=1162；150% 滑珠 x=1298；三态百分比左缘 1326、宽 46
+
+# 受影响画板导出到仓库外（3 张，全部 exit=0，没有全量导出）
+$ openpencil export ui.fig --node 1473368535:2 -f png -s 1 -o .../stage1-design/01-1440x900-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 1473368535:2303 -f png -s 1 -o .../stage1-design/02-1024x720-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 1473368535:115290 -f png -s 1 -o .../stage1-design/03-底栏三态对比-100-0-150.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+1440 全景：左两灯排布不变，右端音量组完整，喇叭图标、滑珠、100% 清楚，不重叠不裁切
+1024 全景：同样完整，音量组贴右 24 像素
+三态对比：正常态有声波，静音态换成叉，滑珠在三分之二、最左、最右，百分比左缘对齐
+
+# 仓库内只新增 docs/master-volume/design/design.md 与 preview.png
+# 没有改 src/、tests/、AGENTS.md、PRD、PLAN；没有执行任何 Git 写操作；仓库内没有 verification/
+# ---- 整体音量阶段一视觉修订 R-V1 ----
+# 记录时间：2027-01-01 16:38
+# 规格：/Users/bytedance/.minimax/workspace/piano-specs/master-volume-spec.md 附录 R-V1
+# 设计说明：docs/master-volume/design/design.md
+# 证据目录（仓库外）：/Users/bytedance/.minimax/workspace/piano-verification-evidence/master-volume/stage1-design-r2/
+
+# 源码改动（只改 docs/piano-simulator/design/authoring/src）
+icons.js：删掉首版 volume 分支；新增 20×20 图标几何常量、arcPoints、strokePath、volumeIcon
+layout.js：滑轨改三层（VolumeRail + VolumeFill + VolumeBead），轨道色 #2B1D12→#1E140C，填充 #F3DC9A→#B88E3A
+main-build.js：新增 buildVolumeDetailFrame
+entry.js：新增 A-71-音量控件细节画板
+
+# 修过的一处问题：宿主把矢量路径归一化到自身外框但不移动节点，首版图标部件挤在左上角。
+# 改为自己归一化路径并把节点摆到外框左上角后，部件位置正确。
+
+$ bash authoring/build.sh
+build exit=0
+eval exit=0
+frames: 88
+
+$ openpencil info ui.fig --json
+exit=0
+1 个页面，115323 个节点；FRAME 12993、RECTANGLE 90548、TEXT 7212、ELLIPSE 3720、VECTOR 850
+
+$ openpencil lint ui.fig --preset recommended --json > lint-report.json
+exit=0
+error=0 warning=0 info=30477
+{'effect-style-required': 15176, 'prefer-auto-layout': 12569, 'consistent-radius': 1700, 'pixel-perfect': 1032}
+
+$ openpencil eval ui.fig --stdin --json（只读，不带 -w/-o）
+exit=0
+A-01-1024x720 主界面：底栏 x=44 y=644 936×60；音量组 x=704 y=658 252×32；right=24；最后灯右缘 347；净间距 357
+A-01-1440x900 主界面：底栏 x=44 y=824 1352×60；音量组 x=1120 y=838 252×32；right=24；最后灯右缘 347；净间距 773
+填充宽度：100% 99、0% 不画、150% 144；滑珠中心压在填充右缘
+图标容器 20×20；喇叭身 7.7×10.8 位于 (3.4,4.6)；声波 0.98×5.4 位于 (13.72,7.3) 与 1.64×9 位于 (15.86,5.5)；静音叉 4.5×4.5 位于 (14.5,7.6)
+线宽：喇叭身 0.8、声波 1.8、静音叉 1.9
+
+# 受影响画板导出到仓库外新目录（4 张，全部 exit=0，没有全量导出）
+$ openpencil export ui.fig --node 427701106:2 -f png -s 1 -o .../stage1-design-r2/01-1440x900-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 427701106:2305 -f png -s 1 -o .../stage1-design-r2/02-1024x720-全景-音量100.png   exit=0
+$ openpencil export ui.fig --node 427701106:115373 -f png -s 1 -o .../stage1-design-r2/03-底栏三态对比-100-0-150.png   exit=0
+$ openpencil export ui.fig --node 427701106:115672 -f png -s 6 -o .../stage1-design-r2/04-控件超清细节放大.png   exit=0
+
+# 目视核对（读导出图，没有执行新的 OpenPencil 命令）
+填充：左段明亮金铜色，右段深棕，分界清楚；100% 约三分之二，150% 几乎填满，0% 整条暗轨
+声波：100% 与 150% 能看清两道分开的圆弧，弧与喇叭口、两弧之间都有空隙
+静音叉：0% 是干净的叉，与喇叭身分开
+底栏：1024 与 1440 下左灯与音量组不重叠、不裁切，底栏仍是 60 像素
+
+# 仓库内只改 docs/piano-simulator/design/ 与 docs/master-volume/design/design.md、preview.png
+# 没有改 src/、tests/、AGENTS.md、PRD、PLAN；没有执行任何 Git 写操作；仓库内没有 verification/

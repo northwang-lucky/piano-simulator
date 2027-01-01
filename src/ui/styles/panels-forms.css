@@ -1,0 +1,459 @@
+/* 曲谱表单类面板样式：导入、轨道、分割点、辅助 select、映射与占位（与 panels.css 同顺序引入）。 */
+/* 曲谱导入 */
+.import-dropzone {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--wood-recess-top), var(--wood-recess-bottom));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(184, 142, 58, 0.9);
+}
+.import-dropzone.is-dragover {
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 2px var(--brass-hairline), 0 0 16px rgba(245, 166, 35, 0.4);
+}
+.import-drop-icon {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.import-drop-title {
+  position: absolute;
+  top: 38px;
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+.import-drop-sub {
+  position: absolute;
+  top: 60px;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-silk);
+}
+.import-drop-action {
+  position: absolute;
+  top: 86px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.import-selection-line {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--brass-hairline);
+}
+.import-section-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.import-builtin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+.builtin-card {
+  height: 52px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink-silk);
+}
+.builtin-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.builtin-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--ink-silk);
+}
+
+/* 轨道选择 */
+.track-list {
+  position: relative;
+  width: 100%;
+}
+.track-row {
+  display: flex;
+  align-items: center;
+}
+.track-pick-toggle {
+  width: 38px;
+  height: 100%;
+  background: transparent;
+  border: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.track-pick-toggle:disabled {
+  cursor: not-allowed;
+}
+.track-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-silk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--ink-silk);
+}
+.track-check.is-picked {
+  border-color: var(--brass-hairline);
+  background: rgba(184, 142, 58, 0.35);
+  font-weight: 700;
+}
+.track-check.is-disabled {
+  border-color: var(--state-ring-off);
+}
+.track-cell {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-on-tint);
+}
+.track-cell.is-muted {
+  color: var(--ink-silk-muted);
+}
+.track-cell.is-strong {
+  color: var(--ink-on-tint);
+}
+.track-row:not(.is-highlight) .track-cell.is-strong {
+  color: var(--ink-silk);
+}
+.track-name { width: 150px; font-size: 13px; font-weight: 500; flex: none; }
+.track-notes { width: 86px; flex: none; }
+.track-range { width: 110px; flex: none; }
+.track-assign-label { width: 40px; flex: none; }
+.track-assign-buttons { display: flex; gap: 6px; margin-left: 4px; }
+.track-state { margin-left: auto; margin-right: 14px; width: 54px; text-align: right; flex: none; }
+.track-split-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+/* 分割点 */
+.split-strip {
+  position: relative;
+  background: var(--key-gap);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.split-white-key {
+  background: linear-gradient(180deg, var(--key-white-top), var(--key-white-mid) 80%, var(--key-white-bottom));
+  border-radius: 1px 1px 4px 4px;
+}
+.split-note-label {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  top: 47px;
+  text-align: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-note-name);
+}
+.split-handle {
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--brass-light), var(--brass-button-bottom));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  z-index: 2;
+}
+.split-marker-line {
+  position: absolute;
+  width: 3px;
+  height: 82px;
+  background: var(--state-led-on);
+  z-index: 2;
+}
+.split-value-text {
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+  line-height: 18px;
+}
+.split-buttons-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.split-range-note {
+  font-size: 12px;
+}
+.split-notes {
+  margin-top: 8px;
+}
+.split-notes .info-note-line {
+  line-height: 18px;
+}
+
+/* 辅助功能弹窗 */
+.assist-row {
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.assist-row-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-silk);
+  line-height: 20px;
+}
+.assist-row-desc {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-silk);
+  opacity: 0.92;
+  line-height: 16px;
+}
+.assist-row-select {
+  flex: none;
+  margin-left: 16px;
+}
+.assist-notes .info-note-line {
+  line-height: 20px;
+}
+
+/* 区间练习设置弹窗（560×420，对齐 panel-range.js；收敛后只用普通或琥珀说明，不加红色描边） */
+.range-practice-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 64px;
+  padding: 0;
+}
+.range-practice-row-title {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink-silk);
+}
+.range-practice-row-desc {
+  position: absolute;
+  left: 16px;
+  top: 38px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-silk);
+  opacity: 0.95;
+}
+.range-practice-row-select {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  width: 168px;
+  height: 36px;
+}
+.range-practice-notes {
+  position: absolute;
+  left: 0;
+  top: 160px;
+  width: 100%;
+}
+.range-practice-note-line {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--ink-silk);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.range-practice-clamp-note {
+  color: var(--ink-mode);
+  font-weight: 500;
+}
+
+/* 木质黄铜 select */
+.wood-select {
+  position: relative;
+  width: 168px;
+  height: 36px;
+}
+.wood-select-trigger {
+  width: 168px;
+  height: 36px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--wood-button-top), var(--wood-button-bottom));
+  border: 1px solid rgba(184, 142, 58, 0.6);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 14px;
+  cursor: pointer;
+  color: var(--ink-silk);
+}
+.wood-select.is-open .wood-select-trigger {
+  border-color: rgba(243, 220, 154, 0.95);
+}
+.wood-select-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-silk);
+}
+.wood-select-arrow {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--ink-silk);
+  transition: transform 0.12s ease;
+}
+.wood-select-arrow.is-up {
+  transform: rotate(180deg);
+}
+.wood-select-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 168px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--wood-recess-top), var(--wood-recess-bottom));
+  border: 1px solid rgba(243, 220, 154, 0.9);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.75);
+  z-index: 60;
+}
+.wood-select-option {
+  width: 100%;
+  height: 32px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink-silk);
+  cursor: pointer;
+}
+.wood-select-option.is-picked {
+  background: linear-gradient(180deg, rgba(245, 166, 35, 0.28), rgba(245, 166, 35, 0.12));
+  font-weight: 500;
+}
+.wood-select-option:hover {
+  background: rgba(184, 142, 58, 0.16);
+}
+.wood-select-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass-disabled-top);
+  flex: none;
+}
+.wood-select-dot.is-picked {
+  background: radial-gradient(circle at 35% 35%, var(--brass-bead-top), var(--brass-bead-mid) 60%, var(--brass-bead-bottom));
+}
+
+/* 按键映射 */
+.mapping-group-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.mapping-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  cursor: pointer;
+  color: var(--ink-silk);
+}
+.mapping-note-name {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+}
+.mapping-cell:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.control-key-row {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 10px;
+}
+.control-key-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ink-silk);
+}
+.control-key-hint {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--ink-silk);
+  opacity: 0.85;
+}
+.custom-summary-hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 206px;
+  display: block;
+}
+.mapping-conflict-alert {
+  height: 58px;
+  padding: 5px 240px 5px 12px;
+}
+.mapping-conflict-actions {
+  position: absolute;
+  right: 10px;
+  top: 14px;
+  display: flex;
+  gap: 6px;
+}
+
+/* 阶段 C 占位 */
+.placeholder-box {
+  padding: 14px 16px;
+}
+.placeholder-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-silk);
+  line-height: 22px;
+}
+.placeholder-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-silk);
+  line-height: 20px;
+}

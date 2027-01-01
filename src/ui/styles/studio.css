@@ -1,0 +1,424 @@
+/* 阶段 C 录音保存、列表、导出下拉与主舞台回放样式（沿用 tokens.css 色值与 panel-library/panel-record 规范） */
+
+.footer-left-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.panel-alert-brass {
+  background: linear-gradient(180deg, var(--wood-button-disabled-top), var(--wood-recess-bottom));
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(184, 142, 58, 0.9);
+}
+.panel-alert-brass .panel-alert-title {
+  color: var(--ink-silk);
+}
+
+.record-alert-box .panel-alert {
+  height: 58px;
+  padding: 5px 12px;
+}
+.record-alert-box .panel-alert-title {
+  line-height: 22px;
+}
+.record-alert-box .panel-alert-line {
+  line-height: 20px;
+}
+
+.record-stat-cell {
+  text-align: center;
+}
+.record-stat-label {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ink-silk);
+  line-height: 16px;
+}
+.record-stat-value {
+  margin-top: 5px;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ink-silk);
+  line-height: 24px;
+}
+
+.name-input-row {
+  border: 1px solid rgba(184, 142, 58, 0.85);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.name-input-row.is-invalid {
+  border-color: var(--state-wrong);
+}
+.name-text-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink-silk);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 8px 0 2px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.name-char-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-silk-muted);
+  min-width: 62px;
+  text-align: right;
+}
+.is-warn-text {
+  color: var(--state-wrong-soft) !important;
+}
+
+.empty-record-box {
+  height: 74px;
+  padding: 14px 42px 14px 18px;
+  border: 1px solid rgba(184, 142, 58, 0.45);
+}
+.empty-record-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--ink-silk);
+}
+.empty-record-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-silk);
+}
+
+/* 录音记录列表 */
+.library-empty-zone {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  border-radius: 8px;
+  border: 1px solid rgba(184, 142, 58, 0.6);
+  text-align: center;
+}
+.library-empty-icon {
+  position: absolute;
+  left: 0;
+  top: 20px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.library-empty-title {
+  position: absolute;
+  left: 0;
+  top: 50px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-silk);
+  line-height: 22px;
+}
+.library-empty-sub {
+  position: absolute;
+  left: 0;
+  top: 78px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--ink-silk);
+  line-height: 18px;
+}
+.library-empty-capacity {
+  position: absolute;
+  left: 0;
+  top: 102px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--ink-silk);
+  line-height: 18px;
+}
+
+.library-busy-notice {
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--wood-button-disabled-top), var(--wood-recess-bottom));
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(184, 142, 58, 0.9);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+}
+.library-busy-text {
+  font-size: 12px;
+  color: var(--ink-silk);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.library-record-row {
+  overflow: hidden;
+}
+.record-row-name {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  right: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink-silk);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library-record-row.is-highlight .record-row-name,
+.library-record-row.is-highlight .record-row-meta {
+  color: var(--ink-on-tint);
+}
+.record-row-meta {
+  position: absolute;
+  left: 14px;
+  top: 32px;
+  max-width: 430px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-silk);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.record-row-status {
+  position: absolute;
+  left: 14px;
+  top: 54px;
+  width: 410px;
+  font-size: 12px;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.record-broken-label {
+  color: var(--state-wrong-soft);
+  font-weight: 700;
+}
+.record-playing-label {
+  color: var(--brass-hairline);
+}
+.library-record-row.is-highlight .record-playing-label {
+  color: var(--ink-on-tint);
+}
+.record-normal-sub {
+  color: var(--ink-silk-muted);
+}
+.record-row-actions {
+  position: absolute;
+  right: 16px;
+  top: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.library-page-text {
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* 单个导出下拉浮层（对齐 A-33 / A-34：360×128，两项 WAV/MP3 及适用说明） */
+.export-dropdown-menu {
+  z-index: 90;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--wood-button-top), var(--wood-button-bottom));
+  border: 1px solid rgba(184, 142, 58, 0.9);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.8), inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.export-menu-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  height: 50px;
+  padding: 3px 12px;
+  border-radius: 4px;
+  border: none;
+  background: linear-gradient(180deg, var(--wood-recess-top), var(--wood-recess-bottom));
+  cursor: pointer;
+  text-align: left;
+}
+.export-menu-option:hover {
+  box-shadow: inset 0 0 0 1px rgba(243, 220, 154, 0.75);
+}
+.export-menu-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.export-option-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-silk);
+  line-height: 18px;
+}
+.export-option-desc {
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--ink-silk);
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+/* 删除确认警示块 */
+.delete-alert-box .panel-alert {
+  min-height: 58px;
+}
+
+/* 主舞台回放播放器（对齐 drawPlaybackScreen） */
+.replay-stage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.replay-stage-layer button,
+.replay-stage-layer [role="slider"] {
+  pointer-events: auto;
+}
+.replay-round-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.replay-circle-btn {
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: linear-gradient(180deg, var(--brass-light), var(--brass-mid) 55%, var(--brass-dark));
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.6);
+}
+.replay-circle-btn.is-primary {
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.6), 0 0 8px rgba(255, 179, 71, 0.75);
+}
+.replay-circle-cap {
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, var(--wood-recess-top), var(--wood-recess-bottom));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+.replay-btn-caption {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.replay-progress-rail {
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--wood-recess-bottom), var(--wood-recess-top));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.replay-progress-rail:focus-visible {
+  box-shadow: 0 0 0 2px var(--brass-hairline);
+}
+.replay-progress-bead {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--brass-bead-top), var(--brass-bead-mid) 60%, var(--brass-bead-bottom));
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.replay-progress-bead.is-seeking {
+  box-shadow: 0 0 8px var(--state-led-on), 0 3px 5px rgba(0, 0, 0, 0.7);
+}
+.replay-time-text {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.replay-state-text {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.replay-bottom-note {
+  font-size: 12px;
+  color: var(--ink-silk-muted);
+  white-space: nowrap;
+}
+
+/* 导出中浮条与持久提示 */
+.stage-c-banner {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--wood-button-disabled-top), var(--wood-recess-bottom));
+  border: 1px solid rgba(184, 142, 58, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  color: var(--ink-silk);
+}
+.stage-c-banner.is-danger {
+  background: linear-gradient(180deg, var(--alert-top), var(--alert-bottom));
+  border-color: var(--state-wrong);
+  color: var(--state-wrong-soft);
+}
+
+.stage-c-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 76px;
+  z-index: 95;
+  max-width: 420px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--wood-button-disabled-top), var(--wood-recess-bottom));
+  border: 1px solid rgba(184, 142, 58, 0.85);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.stage-c-toast.is-error {
+  background: linear-gradient(180deg, var(--alert-top), var(--alert-bottom));
+  border-color: var(--state-wrong);
+}
+.stage-c-toast.is-warn {
+  border-color: var(--state-led-on);
+}
+.stage-c-toast-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-silk);
+  flex: 1;
+}
+.stage-c-toast.is-error .stage-c-toast-text {
+  color: var(--state-wrong-soft);
+}
+.stage-c-toast-close {
+  background: transparent;
+  border: none;
+  color: var(--ink-silk-muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 18px;
+  padding: 0 2px;
+}

@@ -1,0 +1,59 @@
+name: Windows Native Preview
+
+# 在真实 Windows 机器上启动 Electron 生产配置窗口：
+# 1) 用系统 DWM 外框截真实屏幕区域（拍到原生 titleBarOverlay 三钮）；
+# 2) 用真实鼠标事件依次点击原生最大化、还原、最小化、关闭按钮并断言状态变化。
+# 只在向 main 提 PR 或手动触发时运行；普通分支推送不触发。
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+jobs:
+  native-preview:
+    name: windows-native-buttons-and-screenshot
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure Electron binary present
+        shell: bash
+        run: node node_modules/electron/install.js
+
+      - name: Set interactive display resolution to 1920x1080
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows-set-resolution.ps1 -Width 1920 -Height 1080
+
+      - name: Build renderer bundle
+        run: npm run build
+
+      - name: Run real Windows native caption click and screenshot check
+        shell: bash
+        timeout-minutes: 4
+        env:
+          WIN_NATIVE_OUT_DIR: ${{ github.workspace }}/win-native-out
+          APP_DOWNLOAD_DIR_OVERRIDE: ${{ github.workspace }}/win-native-downloads
+        run: npx electron scripts/windows-native-check.cjs
+
+      - name: Upload native screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-preview
+          path: win-native-out/
+          if-no-files-found: warn

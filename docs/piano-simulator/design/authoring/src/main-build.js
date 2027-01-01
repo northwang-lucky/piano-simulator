@@ -1,16 +1,14 @@
-// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 20-main.js，这里只负责画。
-// 底部辅助状态区的五组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
-function assistStatusItems(S) {
-  if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false };
-  const sustain = S.sustain || { mode: "off", active: false };
-  const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
+// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，其余辅助功能不在底部显示。
+// 回放期间这两项跟录音事件里的踏板和延音状态，手动踏板的提示文字改成「录音」。
+function statusBarItems(S) {
+  const replay = S.playbackLock === true;
+  const recorded = S.pedal || {};
+  const manualPedal = replay ? recorded.manualPedal === true : S.manualPedal === true;
+  const sustainHeld = replay ? recorded.sustainHeld === true : S.sustainHeld === true;
   return [
-    { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐目标音高", on: assist.transpose === true },
-    { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
-    { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
-    { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
+    { key: "pedal", label: "手动踏板 " + (manualPedal ? "已踩下" : "未踩下"), hint: replay ? "录音" : "空格", on: manualPedal },
+    { key: "sustainHeld", label: sustainHeld ? "延音保持中" : "延音未保持", hint: null, on: sustainHeld }
   ];
 }
 
@@ -36,6 +34,21 @@ function buildMain(page, name, w, h, stateName) {
     infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
     card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
   });
+  // 开始前的 3 秒倒计时：屏幕压暗，正中央只显示大号数字 3、2、1，不带「即将开始」文字。
+  // 倒计时期间曲谱时钟不推进、不做目标推进判定、不触发自动演奏发声；取消后不会误启动。
+  if (S.countdown) {
+    const midX = Math.round(M.keysW / 2);
+    const midY = Math.round(M.screenH / 2);
+    rect(screen, { name: "CountdownScrim", x: 0, y: 0, w: M.keysW, h: M.screenH, fill: solid("#000000", 0.58) });
+    ellipse(screen, { name: "CountdownGlow", x: midX - 110, y: midY - 110, w: 220, h: 220, fill: gradR([stop(0, "#FFB347", 0.45), stop(1, "#FFB347", 0)]) });
+    ellipse(screen, {
+      name: "CountdownPlate", x: midX - 74, y: midY - 74, w: 148, h: 148,
+      fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+      effects: [shadow("DROP_SHADOW", "#000000", 0.75, 0, 6, 14), shadow("INNER_SHADOW", "#000000", 0.35, 0, 2, 6)]
+    });
+    ring(screen, { name: "CountdownRing", x: midX - 82, y: midY - 82, w: 164, h: 164, stroke: solid("#F3DC9A", 0.9), strokeWeight: 2 });
+    text(screen, String(S.countdown), { x: midX - 74, middleY: midY, width: 148, align: "CENTER", size: 88, font: FONT.cjkBold, fill: solid(THEME_A.plateInk), name: "CountdownNumber" });
+  }
 
   const barX = M.side;
   const barW = M.keysW;
@@ -65,7 +78,8 @@ function buildMain(page, name, w, h, stateName) {
   const btnX = innerX + PLATE_W + 12;
   labeledButton(holder, { x: btnX, y: M.bar1Y + 8, label: "更换曲谱", icon: "score", theme: THEME_A, disabled: S.scoreDisabled });
   labeledButton(holder, { x: btnX + 72, y: M.bar1Y + 8, label: "移除曲谱", icon: "eject", theme: THEME_A, disabled: removeDisabled });
-  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
+  // 停止态写「播放」，暂停态和播放中写「继续」。文案由状态给出，画面不写死。
+  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: S.transport.playLabel || "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
   labeledButton(holder, { x: btnX + 216, y: M.bar1Y + 8, label: "暂停", icon: "pause", theme: THEME_A, disabled: S.transport.pauseDisabled });
   labeledButton(holder, { x: btnX + 288, y: M.bar1Y + 8, label: "重新开始", icon: "restart", theme: THEME_A, disabled: S.transport.restartDisabled });
   const timeX = barX + barW - 12 - 101;
@@ -93,23 +107,31 @@ function buildMain(page, name, w, h, stateName) {
     silk(holder, "曲谱控制已锁定", { x: railX, y: M.bar1Y + 52, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "ProgressLocked" });
   }
 
-  // 控制横梁二：跟弹模式、左右手音区、录制、辅助模式、录音记录、按键映射。
-  // 状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
+  // 控制横梁二：自动演奏、自由跟弹、等待模式、区间练习，一条竖向分割线，录制、录音记录、辅助功能、按键映射。
+  // 模式区与录制用分割线隔开；状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
   woodPanel(holder, { name: "ControlBar2", x: barX, y: M.bar2Y, w: barW, h: BAR_H, tones: ["#8A5528", "#72431E", "#54301A"], lines: 40, bands: 2, seed: 41, radius: 6, effects: [shadow("DROP_SHADOW", "#000000", 0.6, 0, 6, 10), shadow("INNER_SHADOW", "#000000", 0.4, 0, 2, 5)] });
   let cx = innerX;
+  // 自动演奏：系统按曲谱原音高自动发声，用户可以同时按键加花。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自动演奏", icon: "autoPlay", state: true, on: S.mode === "auto", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自由跟弹", icon: "note", state: true, on: S.mode === "free", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "等待模式", icon: "clock", state: true, on: S.mode === "wait", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
-  // 录制中按钮标签带计时，宽度随之加宽，后面的控件按实际宽度顺延。
-  const recW = S.recordTimer ? 104 : 72;
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: recW, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
-  cx += recW;
-  // 辅助模式入口紧挨录制按钮，统一管理自动升降调、延音模式和自动黑键。
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助模式", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
+  // 区间练习：点击打开起始与结束小节设置，确认后进入区间练习。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "区间练习", icon: "rangeLoop", state: true, on: S.mode === "range", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
+  // 竖向分割线：把模式区和录制隔开。占位 40，左右各 19 加 2 像素线宽。
+  rect(holder, { name: "Bar2Divider", x: cx + 19, y: M.bar2Y + 16, w: 2, h: 44, fill: gradV([stop(0, "#6E521C"), stop(0.5, "#F3DC9A"), stop(1, "#6E521C")]) });
+  cx += 40;
+  // 录制按钮固定 72 宽：计时写进标签，12 号字实测约 57 像素，放得下，不随计时加宽。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: 72, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
   cx += 72;
   // 录音记录入口：打开保存、回放与导出管理面板。
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "录音记录", icon: "list", theme: THEME_A });
+  cx += 72;
+  // 辅助功能入口：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助功能", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "按键映射", icon: "keyboard", theme: THEME_A, disabled: locked });
   cx += 72;
@@ -155,8 +177,63 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "左手 " + leftRange + " · Q 降八度 E 升八度 · " + (S.leftAuto ? "自动对齐" : "手动") + overlapText, { x: M.side, y: rangeY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextLeft" });
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
-  // 底部辅助状态区：一行五组独立指示灯，不放踏板实体，也不承担开关操作。
+  // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
+  // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: assistStatusItems(S) });
+  assistStatusBar(holder, {
+    theme: THEME_A, x: barX + 28, y: M.statusY + 24,
+    bar: { x: barX, y: M.statusY, w: barW, h: STATUS_H },
+    items: statusBarItems(S),
+    volumePercent: S.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : S.volumePercent
+  });
+  return holder;
+}
+
+// 音量控件细节画板：只画喇叭按钮、滑杆和百分比，三态各一行，导出时放大看声波弧和填充色块。
+function buildVolumeDetailFrame(page, name) {
+  const w = 300;
+  const barH = 60;
+  const labelH = 26;
+  const pad = 16;
+  const h = pad + 3 * (labelH + barH) + pad;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [100, 0, 150];
+  rows.forEach(function (percent, i) {
+    const top = pad + i * (labelH + barH);
+    const barY = top + labelH;
+    silk(holder, percent + "% 状态", { x: 16, y: top, size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeDetailTitle/" + percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + percent, x: 0, y: barY, w: w, h: barH, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 0, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    statusVolumeSlot(holder, { theme: THEME_A, bar: { x: 0, y: barY, w: w, h: barH }, percent: percent });
+  });
+  return holder;
+}
+
+// 底栏音量三态对比画板：同一条底栏构建函数画三条横梁，音量分别是 100%、0%、150%。
+// 三条横梁的灯行排布完全一样，只改音量，用来核对图标、滑珠位置和百分比固定宽度。
+function buildVolumeStatesFrame(page, name) {
+  const w = 1440;
+  const headH = 56;
+  const rowGap = 56;
+  const h = headH + 3 * (STATUS_H + rowGap) + 24;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [
+    { title: "100% 正常：喇叭带两道声波，滑珠在三分之二处", percent: 100 },
+    { title: "0% 静音：喇叭换成叉，滑珠停在最左，轨道略暗", percent: 0 },
+    { title: "150% 最大：滑珠到最右，百分比仍占同一个固定宽度", percent: 150 }
+  ];
+  const barX = 44;
+  const barW = w - 88;
+  rows.forEach(function (row, i) {
+    const top = headH + i * (STATUS_H + rowGap);
+    silk(holder, row.title, { x: barX, y: top - 28, size: 14, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeStateTitle/" + row.percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + row.percent, x: barX, y: top, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    assistStatusBar(holder, {
+      theme: THEME_A, x: barX + 28, y: top + 24,
+      bar: { x: barX, y: top, w: barW, h: STATUS_H },
+      items: statusBarItems(MAIN_STATES.free), volumePercent: row.percent
+    });
+  });
   return holder;
 }

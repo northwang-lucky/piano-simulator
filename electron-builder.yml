@@ -1,0 +1,52 @@
+appId: com.northwang.pianosimulator
+# 应用显示名统一用中文：macOS 的 .app、Dock、启动台与菜单栏均取此名，同时保证 Helper 命名与 CFBundleName 一致。
+productName: 钢琴模拟器
+
+directories:
+  output: release
+  buildResources: build
+
+# 只打包渲染层产物与主进程代码，不混入 src、docs、tests 等开发文件。
+files:
+  - dist/**
+  - electron/**
+  - package.json
+
+asar: true
+# 项目无原生 Node 模块，跳过跨架构原生模块重编译，提升 CI 稳定性。
+npmRebuild: false
+artifactName: piano-simulator-${version}-${os}-${arch}.${ext}
+afterSign: electron/after-sign.cjs
+
+win:
+  # Windows 可执行文件与默认安装目录保持纯 ASCII，避免外部安装/清理工具对中文路径兼容不佳。
+  executableName: PianoSimulator
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - ia32
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 钢琴模拟器
+
+mac:
+  icon: build/icon.icns
+  category: public.app-category.music
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+
+dmg:
+  writeUpdateInfo: false

@@ -37,7 +37,14 @@ const PLAY_STATES = [
   { name: "A-51-自动黑键非目标黑键手动", state: "autoBlackManual" },
   { name: "A-52-自动黑键同一目标不重复", state: "autoBlackNoRepeat" },
   { name: "A-53-自动黑键未加载曲谱不执行", state: "autoBlackNoScore" },
-  { name: "A-57-音区重叠", state: "handOverlap" }
+  { name: "A-57-音区重叠", state: "handOverlap" },
+  { name: "A-59-载入完成待播放", state: "loaded" },
+  { name: "A-60-播放倒计时", state: "countdownPlay" },
+  { name: "A-61-继续倒计时", state: "countdownResume" },
+  { name: "A-62-重新开始倒计时", state: "countdownRestart" },
+  { name: "A-63-自动演奏中", state: "autoPlay" },
+  { name: "A-64-区间练习中", state: "rangePractice" },
+  { name: "A-65-区间练习回到起点", state: "rangeLoop" }
 ];
 
 // 复杂面板，额外提供 1024×720 预览。
@@ -65,7 +72,9 @@ const PANELS = [
   { name: "A-34-导出下拉向上展开", build: buildLibraryPanel, small: true, variant: "exportUp" },
   { name: "A-55-辅助模式配置", build: buildAssistPanel, small: true, variant: "default" },
   { name: "A-56-辅助模式全部开启", build: buildAssistPanel, small: false, variant: "allOn" },
-  { name: "A-58-辅助模式延音下拉展开", build: buildAssistPanel, small: false, variant: "sustainOpen" }
+  { name: "A-58-辅助模式延音下拉展开", build: buildAssistPanel, small: false, variant: "sustainOpen" },
+  { name: "A-66-区间练习设置", build: buildRangePanel, small: true, variant: "default" },
+  { name: "A-67-区间练习范围非法", build: buildRangePanel, small: false, variant: "invalid" }
 ];
 
 // 列表面板的背景主界面状态取列表变体自己的设定；辅助模式全部开启用对应的底图；其余面板用自由跟弹。
@@ -110,6 +119,17 @@ FRAMES["A-17-默认键位"] = buildMappingBoard(page, "A-17-默认键位", MAPPI
 // 画布组织：按分区摆位，并画出分区标题、小组标题、画面标注、条件节点和引导线。
 const CANVAS_RESULT = buildCanvas(page, FRAMES);
 
+// 底栏音量三态对比画板不参与分区流程，放在画布下方独立区域。
+const volumeCompare = buildVolumeStatesFrame(page, "A-70-底栏音量三态对比");
+const canvasBottom = CANVAS_RESULT.parts.reduce(function (m, p) { return Math.max(m, p.bottom); }, 0);
+volumeCompare.x = 0;
+volumeCompare.y = canvasBottom + 600;
+
+// 音量控件细节画板同样不进分区流程，放在三态对比画板下方。
+const volumeDetail = buildVolumeDetailFrame(page, "A-71-音量控件细节");
+volumeDetail.x = 0;
+volumeDetail.y = volumeCompare.y + volumeCompare.height + 400;
+
 const CREATED = [];
 for (const p of figma.root.children) {
   for (const child of p.children) {
@@ -133,7 +153,7 @@ Object.keys(MAIN_STATES).forEach((name) => {
     recordDisabled: s.recordDisabled === true,
     playbackLock: s.playbackLock === true,
     keyStates: s.keyStates,
-    assistItems: assistStatusItems(s),
+    statusItems: statusBarItems(s),
     scoreDisabled: s.scoreDisabled,
     scoreLoaded: s.scoreLoaded !== false,
     removeDisabled: s.scoreLoaded === false || s.recording === true || s.playbackLock === true,

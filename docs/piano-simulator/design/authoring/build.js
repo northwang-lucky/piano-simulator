@@ -415,6 +415,96 @@ function vector(parent, o) {
   return node;
 }
 
+// 音量范围与默认值。百分比是整数，滑杆按 0–150 换算滑珠位置。
+const VOLUME_MIN_PERCENT = 0;
+const VOLUME_MAX_PERCENT = 150;
+const VOLUME_DEFAULT_PERCENT = 100;
+
+// 喇叭图标几何（20×20 容器），画板矢量与阶段二 Icon.tsx 用同一套标准。
+// 出声口 x3..6，喇叭锥 (6,7)→(11.5,4.2)→(11.5,15.8)→(6,13)，整体高约 11.6、宽约 8.5。
+// 声波圆心 (10.5,10)，半径 4.2 与 7.0，上下张开 ±40°，线宽 1.8，圆角线帽。
+// 静音叉是两条独立斜线 (14.5,7.6)→(19,12.1) 与 (19,7.6)→(14.5,12.1)，线宽 1.9，圆角线帽。
+const VOLUME_ICON_SIZE = 20;
+const VOLUME_ICON_INK = "#F0D9A0";
+const VOLUME_WAVE_CENTER = { x: 10.5, y: 10 };
+const VOLUME_WAVE_RADII = [4.2, 7.0];
+const VOLUME_WAVE_HALF_ANGLE = 40;
+const VOLUME_WAVE_STROKE = 1.8;
+const VOLUME_MUTE_STROKE = 1.9;
+const VOLUME_BODY_STROKE = 0.8;
+
+// 保留两位小数，避免路径里出现长小数。
+function round2(v) {
+  return Math.round(v * 100) / 100;
+}
+
+// 圆弧上的点：按圆心、半径和角度在正圆弧上取点，线宽和圆角线帽由调用方给。
+function arcPoints(cx, cy, r, halfAngleDeg, segments) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) {
+    const angle = ((-halfAngleDeg + (2 * halfAngleDeg * i) / segments) * Math.PI) / 180;
+    pts.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
+  }
+  return pts;
+}
+
+// 描边路径：坐标按父容器内的绝对位置给出，线帽和转角都取圆角。
+// 宿主会把路径归一化到自身外框但不移动节点，所以这里先自己归一化，再把节点摆到外框左上角。
+function strokePath(parent, o) {
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const p of o.points) {
+    minX = Math.min(minX, p[0]);
+    minY = Math.min(minY, p[1]);
+  }
+  let data = "";
+  for (let i = 0; i < o.points.length; i++) {
+    data += (i === 0 ? "M " : " L ") + round2(o.points[i][0] - minX) + " " + round2(o.points[i][1] - minY);
+  }
+  if (o.closed === true) data += " Z";
+  const node = figma.createVector();
+  node.name = o.name || "StrokePath";
+  node.vectorPaths = [{ windingRule: "NONE", data: data }];
+  node.fills = o.fill ? [o.fill] : [];
+  node.strokes = [o.stroke];
+  node.strokeWeight = o.strokeWeight;
+  try { node.strokeCap = "ROUND"; } catch (e) { /* 宿主不支持时保持默认线帽 */ }
+  try { node.strokeJoin = "ROUND"; } catch (e) { /* 宿主不支持时保持默认转角 */ }
+  parent.appendChild(node);
+  node.x = o.x + minX;
+  node.y = o.y + minY;
+  return node;
+}
+
+// 喇叭身轮廓：出声口连到喇叭锥，路径整体内缩半个线宽，外轮廓落在参考坐标上。
+const VOLUME_BODY_POINTS = [[3.4, 7.65], [6, 7.4], [11.1, 4.6], [11.1, 15.4], [6, 12.6], [3.4, 12.35]];
+const VOLUME_MUTE_A_POINTS = [[14.5, 7.6], [19, 12.1]];
+const VOLUME_MUTE_B_POINTS = [[19, 7.6], [14.5, 12.1]];
+
+// 喇叭图标：20×20 容器。正常态是实心圆润喇叭身加两道分离圆弧声波，静音态是同一个喇叭身加干净大叉。
+function volumeIcon(parent, o) {
+  const root = box(parent, { name: o.muted ? "Icon/volumeMute" : "Icon/volume", x: o.x, y: o.y, w: VOLUME_ICON_SIZE, h: VOLUME_ICON_SIZE });
+  const ink = solid(VOLUME_ICON_INK);
+  // 喇叭身：实心填充加同色圆角描边，转角圆润不尖。
+  strokePath(root, {
+    name: "Icon/volumeBody", x: 0, y: 0, points: VOLUME_BODY_POINTS, closed: true,
+    fill: ink, stroke: ink, strokeWeight: VOLUME_BODY_STROKE
+  });
+  if (o.muted) {
+    strokePath(root, { name: "Icon/volumeMuteA", x: 0, y: 0, points: VOLUME_MUTE_A_POINTS, stroke: ink, strokeWeight: VOLUME_MUTE_STROKE });
+    strokePath(root, { name: "Icon/volumeMuteB", x: 0, y: 0, points: VOLUME_MUTE_B_POINTS, stroke: ink, strokeWeight: VOLUME_MUTE_STROKE });
+    return root;
+  }
+  for (let i = 0; i < VOLUME_WAVE_RADII.length; i++) {
+    strokePath(root, {
+      name: "Icon/volumeWave" + (i + 1), x: 0, y: 0,
+      points: arcPoints(VOLUME_WAVE_CENTER.x, VOLUME_WAVE_CENTER.y, VOLUME_WAVE_RADII[i], VOLUME_WAVE_HALF_ANGLE, 16),
+      stroke: ink, strokeWeight: VOLUME_WAVE_STROKE
+    });
+  }
+  return root;
+}
+
 // 描边圆环，用于状态背光和时钟图标。
 function ring(parent, o) {
   const node = figma.createEllipse();
@@ -529,6 +619,16 @@ function icon(parent, name, o) {
     // 移除曲谱：向上的三角形加底座，和导入导出同一套图形语言。
     vector(root, { name: "Icon/ejectTri", x: 0, y: 0, path: "M 7 0 L 14 8 L 0 8 Z", fill: ink });
     rect(root, { name: "Icon/ejectBase", x: 1, y: 11, w: 12, h: 2, fill: ink });
+  } else if (name === "autoPlay") {
+    // 自动演奏：音符加播放三角，表示系统按曲谱自动发声。
+    ellipse(root, { name: "Icon/autoPlayHead", x: 0, y: 8, w: 5, h: 4, fill: ink });
+    rect(root, { name: "Icon/autoPlayStem", x: 4, y: 1, w: 2, h: 9, fill: ink });
+    vector(root, { name: "Icon/autoPlayTri", x: 8, y: 2, path: "M 0 0 L 6 4.5 L 0 9 Z", fill: ink });
+  } else if (name === "rangeLoop") {
+    // 区间练习：两条竖线是小节区间边界，中间朝左的三角表示弹完回到起点。
+    rect(root, { name: "Icon/rangeLeft", x: 1, y: 1, w: 2, h: 12, fill: ink });
+    rect(root, { name: "Icon/rangeRight", x: 11, y: 1, w: 2, h: 12, fill: ink });
+    vector(root, { name: "Icon/rangeBack", x: 4, y: 3, path: "M 6 0 L 0 4 L 6 8 Z", fill: ink });
   }
   return root;
 }
@@ -971,36 +1071,96 @@ function drawPlaybackScreen(screen, o) {
   silk(screen, "回放按事件实时合成，不显示曲谱跟弹。", { x: 0, y: o.screenH - 30, width: o.keysW, align: "CENTER", size: 12, font: FONT.cjk, color: theme.silkMuted, name: "PlaybackNote" });
 }
 
-// 底部辅助状态区：一行五组，指示器亮灭加简短文字。不放踏板实体，也不承担开关操作。
-// 五组等宽、间距一致，先量文字宽度再定位置；窄窗口下间距不足 24px 时去掉提示文字，只留标签。
+// 底部音量组几何：整体靠右 24 像素，垂直居中于 60 像素木梁。
+// 喇叭按钮触控区 32×32，滑杆轨道 152×8，滑珠 16，百分比固定宽度 46 容纳 150%。
+const VOLUME_RIGHT_INSET = 24;
+const VOLUME_SLOT_H = 32;
+const VOLUME_BUTTON = 32;
+const VOLUME_GAP_BUTTON_RAIL = 10;
+const VOLUME_RAIL_W = 152;
+const VOLUME_RAIL_H = 8;
+const VOLUME_BEAD = 16;
+const VOLUME_GAP_RAIL_TEXT = 12;
+const VOLUME_TEXT_W = 46;
+const VOLUME_SLOT_W = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT + VOLUME_TEXT_W;
+
+// 底部音量组：喇叭按钮、滑杆、百分比，从左到右排在一个外框里。
+// 外框在灯行之后绘制并单独成组，视觉上压在灯行之上，按钮和滑杆都能点。
+function statusVolumeSlot(parent, o) {
+  const theme = o.theme;
+  const percent = o.percent;
+  const muted = percent === 0;
+  const slotX = o.bar.x + o.bar.w - VOLUME_RIGHT_INSET - VOLUME_SLOT_W;
+  const slotY = Math.round(o.bar.y + (o.bar.h - VOLUME_SLOT_H) / 2);
+  const slot = box(parent, { name: "StatusVolumeSlot", x: slotX, y: slotY, w: VOLUME_SLOT_W, h: VOLUME_SLOT_H });
+  // 喇叭按钮：32×32 触控区，图标居中，静音换叉形图标。
+  const button = box(slot, {
+    name: "VolumeButton", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6,
+    fill: solid("#000000", 0.24), effects: [shadow("INNER_SHADOW", "#000000", 0.5, 0, 1, 3)]
+  });
+  strokeRect(button, { name: "VolumeButtonEdge", x: 0, y: 0, w: VOLUME_BUTTON, h: VOLUME_BUTTON, radius: 6, stroke: solid("#B88E3A", 0.35), strokeWeight: 1 });
+  volumeIcon(button, {
+    x: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), y: Math.round((VOLUME_BUTTON - VOLUME_ICON_SIZE) / 2), muted: muted
+  });
+  // 滑杆三层结构：底层深棕内凹轨道、左侧已滑过亮金填充、滑珠。
+  // 填充从轨道最左端到滑珠中心，满轨高，渐变与进度条填充一致；滑珠压在填充右缘上。
+  const railX = VOLUME_BUTTON + VOLUME_GAP_BUTTON_RAIL;
+  const railY = Math.round((VOLUME_SLOT_H - VOLUME_RAIL_H) / 2);
+  const ratio = Math.max(0, Math.min(1, percent / VOLUME_MAX_PERCENT));
+  const beadX = railX + Math.round((VOLUME_RAIL_W - VOLUME_BEAD) * ratio);
+  rect(slot, {
+    name: "VolumeRail", x: railX, y: railY, w: VOLUME_RAIL_W, h: VOLUME_RAIL_H, radius: 4,
+    fill: gradV([stop(0, "#2B1D12"), stop(1, "#1E140C")]),
+    effects: [shadow("INNER_SHADOW", "#000000", 0.9, 0, 2, 4)]
+  });
+  const fillW = percent === 0 ? 0 : beadX + VOLUME_BEAD / 2 - railX;
+  if (fillW > 0) {
+    rect(slot, {
+      name: "VolumeFill", x: railX, y: railY, w: fillW, h: VOLUME_RAIL_H, radius: 4,
+      fill: gradV([stop(0, "#F3DC9A"), stop(1, "#B88E3A")])
+    });
+  }
+  ellipse(slot, {
+    name: "VolumeBead", x: beadX,
+    y: Math.round((VOLUME_SLOT_H - VOLUME_BEAD) / 2), w: VOLUME_BEAD, h: VOLUME_BEAD,
+    fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+    effects: [shadow("DROP_SHADOW", "#000000", 0.7, 0, 2, 4)]
+  });
+  // 百分比：固定宽度左对齐，位数变化时左缘不抖。
+  silk(slot, percent + "%", {
+    x: railX + VOLUME_RAIL_W + VOLUME_GAP_RAIL_TEXT, middleY: VOLUME_SLOT_H / 2,
+    width: VOLUME_TEXT_W, align: "LEFT", size: 13, font: FONT.mono, color: theme.silk, name: "VolumePercent"
+  });
+  return slot;
+}
+
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，两项靠左紧挨排布。
+// 第 1 项结束（提示文字右端）到第 2 项灯左端固定留 LED_ITEM_GAP，右侧空间自然留白。
+// 灯、字号和颜色全部沿用原样式；两项都带得下提示文字，不做砍提示的降级。
+// 音量组画在灯行之后，位置由 bar 外框决定，左侧两盏灯的排布不受影响。
 function assistStatusBar(parent, o) {
   const theme = o.theme;
-  const count = o.items.length;
-  const build = function (withHint) {
-    return o.items.map(function (item) {
-      const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk });
-      const hintNode = withHint && item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk }) : null;
-      return { item: item, labelNode: labelNode, hintNode: hintNode, width: 22 + labelNode.width + (hintNode ? 14 + hintNode.width : 0) };
+  const LED_OFFSET = 22;
+  const HINT_GAP = 14;
+  const LED_ITEM_GAP = 32;
+  // 画一项并返回它的右端，第 2 项从第 1 项右端加固定间距开始。
+  const draw = function (item, x) {
+    const labelNode = silk(parent, item.label, { x: 0, y: o.y - 3, size: 13, font: FONT.cjkMedium, color: theme.silk, name: "StatusLabel/" + item.key });
+    const hintNode = item.hint ? silk(parent, item.hint, { x: 0, y: o.y - 2, size: 12, font: FONT.cjk, color: theme.silk, name: "StatusHint/" + item.key }) : null;
+    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: item.on });
+    labelNode.x = x + LED_OFFSET;
+    if (hintNode) hintNode.x = Math.round(labelNode.x + labelNode.width + HINT_GAP);
+    const right = hintNode ? hintNode.x + hintNode.width : labelNode.x + labelNode.width;
+    return Math.round(right);
+  };
+  const firstRight = draw(o.items[0], o.x);
+  draw(o.items[1], firstRight + LED_ITEM_GAP);
+  if (o.bar) {
+    statusVolumeSlot(parent, {
+      theme: theme, bar: o.bar,
+      percent: o.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : o.volumePercent
     });
-  };
-  const drop = function (measured) {
-    measured.forEach(function (m) { m.labelNode.remove(); if (m.hintNode) m.hintNode.remove(); });
-  };
-  let measured = build(true);
-  let groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-  let gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
-  if (gap < 24) {
-    drop(measured);
-    measured = build(false);
-    groupW = Math.max.apply(null, measured.map(function (m) { return m.width; }));
-    gap = count > 1 ? Math.round((o.span - count * groupW) / (count - 1)) : 0;
   }
-  measured.forEach(function (m, i) {
-    const x = o.x + i * (groupW + gap);
-    led(parent, { x: x, y: o.y, size: 12, color: theme.ledOn, on: m.item.on });
-    m.labelNode.x = x + 22;
-    if (m.hintNode) m.hintNode.x = Math.round(m.labelNode.x + m.labelNode.width + 14);
-  });
 }
 
 // 演示用下落音符：位置用屏幕高度的比例表示，窗口变高时曲谱区自然铺开。
@@ -1105,15 +1265,16 @@ function mainState(o) {
     recordDisabled: false,
     playbackLock: false,
     scoreDisabled: false,
-    transport: { playPrimary: false, playDisabled: false, pauseDisabled: false, restartDisabled: false },
+    transport: { playPrimary: false, playDisabled: false, pauseDisabled: false, restartDisabled: false, playLabel: "继续" },
     card: null,
     hitLineColor: null,
     playback: null,
+    countdown: null,
     leftOffset: 0,
     rightOffset: 0,
     leftAuto: false,
     rightAuto: false,
-    assist: { transpose: false, sustain: "off", black: false },
+    assist: { transpose: false, sustain: "off", black: false, outOfScope: false, autoKeyVelocity: false },
     sustain: { mode: "off", active: false },
     manualPedal: false,
     sustainHeld: false,
@@ -1121,14 +1282,8 @@ function mainState(o) {
   }, o);
 }
 
-// 回放期间底部状态区显示录音事件里的踏板状态，辅助功能在回放期间不重新计算。
-const PLAYBACK_PEDAL = [
-  { label: "录音 手动踏板 已踩下", hint: "来自录音事件", on: true },
-  { label: "录音 自动升降调 关闭", hint: "回放不重算", on: false },
-  { label: "录音 延音模式 关闭", hint: "来自录音事件", on: false },
-  { label: "录音 自动黑键 关闭", hint: "回放不重算", on: false },
-  { label: "录音 延音保持中", on: true }
-];
+// 回放期间底部状态栏的两项跟录音事件里的踏板和延音状态。
+const PLAYBACK_STATUS = { manualPedal: true, sustainHeld: true };
 
 const PLAYBACK_LOCK_LINES = ["键盘和鼠标演奏已停用，曲谱与演奏控件已锁定", "停止回放后恢复"];
 
@@ -1147,8 +1302,8 @@ const MAIN_STATES = {
     targetLine: "目标 E4 G4",
     modeLine: "等待模式",
     hint: "等待模式：按对全部目标音，曲谱才前进",
-    hintShort: "等待目标音",
-    card: { title: "等待模式", lines: ["已按对 C4，还差 E4、G4", "按对全部目标音后曲谱才前进"], tone: "info" }
+    hintShort: "等待目标音"
+    // 等待模式演奏中不生成屏内提示卡：只保留左上信息行、目标行和第二排提示。
   }),
   wrong: mainState({
     mode: "wait",
@@ -1192,13 +1347,13 @@ const MAIN_STATES = {
     modeLine: null,
     hint: "还没有曲谱：点「更换曲谱」导入文件或选内置示例",
     hintShort: "未加载曲谱",
-    transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true },
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true, playLabel: "播放" },
     card: {
       title: "还没有曲谱",
       lines: [
         "点「更换曲谱」导入 MIDI 或 MusicXML",
         "或者从内置示例里选一首开始",
-        "没有曲谱时，跟弹模式和继续、暂停、重新开始不可用",
+        "没有曲谱时，跟弹模式和播放、暂停、重新开始不可用",
         "键盘演奏、左右手音区、录制和录音记录仍然可用"
       ],
       tone: "info"
@@ -1219,7 +1374,7 @@ const MAIN_STATES = {
     scoreDisabled: true,
     transport: { playPrimary: false, playDisabled: true, pauseDisabled: true, restartDisabled: true },
     card: { title: "回放中", lines: ["录音：小步舞曲_20261229_223512"].concat(PLAYBACK_LOCK_LINES), tone: "info" },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackPaused: mainState({
     playback: {
@@ -1240,7 +1395,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "停在 00:12，点「续播」继续，琴键和踏板保持当前状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   playbackSeeking: mainState({
     playback: {
@@ -1262,7 +1417,7 @@ const MAIN_STATES = {
       lines: ["录音：小步舞曲_20261229_223512", "松开后重建目标位置的音符与踏板状态"].concat(PLAYBACK_LOCK_LINES),
       tone: "info"
     },
-    pedal: PLAYBACK_PEDAL
+    pedal: PLAYBACK_STATUS
   }),
   blur: mainState({
     keyStates: {},
@@ -1546,32 +1701,175 @@ const MAIN_STATES = {
     card: { title: "自动黑键 未执行", lines: ["未加载曲谱，自动黑键不执行", "所有琴键保持正常手动演奏", "加载曲谱后目标黑键才由系统接管"], tone: "info" }
   }),
 
-  // 辅助模式弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
+  // 载入完成待播放：曲谱已载入但停在停止态，进度 0，当前目标是第 1 组，载入后不自动播放。
+  loaded: mainState({
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 第 1 组",
+    modeLine: "自由跟弹",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "曲谱已载入：点「播放」开始，载入完成后不会自动播放",
+    hintShort: "已载入 · 点播放",
+    transport: { playPrimary: true, playDisabled: false, pauseDisabled: true, restartDisabled: false, playLabel: "播放" },
+    card: { title: "曲谱已载入", lines: ["进度 00:00，当前目标是第 1 组", "点「播放」开始，载入完成后不会自动播放"], tone: "info" }
+  }),
+
+  // 播放倒计时：从停止态点「播放」，屏幕中央先倒数 3、2、1。倒计时期间曲谱不推进。
+  countdownPlay: mainState({
+    countdown: 3,
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 第 1 组",
+    modeLine: "自由跟弹",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "倒计时 3 秒：曲谱不推进，也不做目标判定",
+    hintShort: "倒计时 3",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "播放" }
+  }),
+
+  // 继续倒计时：从暂停态点「继续」，先倒数再从原进度恢复。
+  countdownResume: mainState({
+    countdown: 2,
+    keyStates: {},
+    notes: [
+      { midi: 69, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0.62, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.86, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 3 小节 · 96 BPM",
+    targetLine: "已暂停 · 00:18",
+    modeLine: "自由跟弹",
+    progress: 0.32,
+    timeText: "00:18 / 00:56",
+    hint: "倒计时 3 秒：结束后从原进度继续",
+    hintShort: "倒计时 2",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "继续" }
+  }),
+
+  // 重新开始倒计时：播放中点「重新开始」，回到开头并先倒数。
+  countdownRestart: mainState({
+    mode: "auto",
+    countdown: 1,
+    keyStates: { 60: "auto", 64: "auto", 67: "auto" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "auto" },
+      { midi: 64, ratio: 0, h: 40, state: "auto" },
+      { midi: 67, ratio: 0, h: 40, state: "auto" },
+      { midi: 72, ratio: 0.02, h: 12, state: "hit" },
+      { midi: 57, ratio: 0.3, h: 40, state: "auto" },
+      { midi: 62, ratio: 0.55, h: 40, state: "auto" },
+      { midi: 55, ratio: 0.78, h: 30, state: "auto" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
+    modeLine: "自动演奏",
+    progress: 0,
+    timeText: "00:00 / 00:56",
+    hint: "倒计时 3 秒：结束后从曲谱开头重新开始",
+    hintShort: "倒计时 1",
+    transport: { playPrimary: false, playDisabled: true, pauseDisabled: false, restartDisabled: true, playLabel: "继续" }
+  }),
+
+  // 自动演奏：系统按曲谱原音高和曲谱时间自动发声并高亮琴键，用户可以同时按键加花。
+  autoPlay: mainState({
+    mode: "auto",
+    keyStates: { 60: "auto", 64: "auto", 67: "auto", 72: "down" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "auto" },
+      { midi: 64, ratio: 0, h: 40, state: "auto" },
+      { midi: 67, ratio: 0, h: 40, state: "auto" },
+      { midi: 72, ratio: 0.02, h: 12, state: "hit" },
+      { midi: 57, ratio: 0.3, h: 40, state: "auto" },
+      { midi: 62, ratio: 0.55, h: 40, state: "auto" },
+      { midi: 55, ratio: 0.78, h: 30, state: "auto" }
+    ],
+    infoLine: "小步舞曲 · 第 3 小节 · 96 BPM",
+    targetLine: "目标 C4 E4 G4 · 由系统自动演奏",
+    modeLine: "自动演奏",
+    hint: "自动演奏：系统按曲谱原音高自动发声，你可以随时加花",
+    hintShort: "自动演奏中"
+    // 自动演奏不生成屏内提示卡：只保留左上信息行、目标行和第二排提示，下落音符不被遮挡。
+  }),
+
+  // 区间练习：以等待模式为基础，只判定所选小节区间内的目标组。
+  rangePractice: mainState({
+    mode: "range",
+    keyStates: { 60: "correct", 64: "target", 67: "target" },
+    notes: WAIT_NOTES,
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM",
+    targetLine: "目标 E4 G4 · 区间第 1–4 小节",
+    modeLine: "区间练习",
+    progress: 0.05,
+    timeText: "00:03 / 00:56",
+    hint: "区间练习：只判定第 1–4 小节的目标组，弹完回到第 1 小节",
+    hintShort: "区间练习 1–4 小节"
+    // 区间练习演奏中不生成屏内提示卡：区间范围写在目标行，轮数与回到起点写在信息行。
+  }),
+
+  // 区间练习回到起点：上一轮弹完区间最后一组，自动回到起始小节的目标起点。
+  rangeLoop: mainState({
+    mode: "range",
+    keyStates: { 60: "target", 64: "target", 67: "target" },
+    notes: [
+      { midi: 60, ratio: 0, h: 40, state: "target" },
+      { midi: 64, ratio: 0, h: 40, state: "target" },
+      { midi: 67, ratio: 0, h: 40, state: "target" },
+      { midi: 57, ratio: 0.3, h: 40, state: "upcoming" },
+      { midi: 62, ratio: 0.55, h: 40, state: "upcoming" },
+      { midi: 55, ratio: 0.78, h: 30, state: "upcoming" }
+    ],
+    infoLine: "小步舞曲 · 第 1 小节 · 96 BPM · 第 2 轮",
+    targetLine: "目标 C4 E4 G4 · 回到区间起点",
+    modeLine: "区间练习",
+    progress: 0.05,
+    timeText: "00:03 / 00:56",
+    hint: "区间练习：已回到第 1 小节，继续等待下一轮弹奏",
+    hintShort: "回到区间起点"
+    // 循环回起点同样不出卡片：信息行写第 2 轮，目标行写回到区间起点。
+  }),
+
+  // 辅助功能弹窗「全部开启」画板的背景主界面，只用于面板底图，不单独出画板。
   assistAllOn: mainState({
     keyStates: { 69: "target", 67: "down" },
     targetLine: "目标 A4",
-    hint: "辅助模式已全部开启：自动升降调、持续延音、自动黑键",
-    hintShort: "辅助模式 全部开启",
+    hint: "辅助功能已全部开启：自动升降调、持续延音、自动黑键、超范围自动代弹、自动按键力度",
+    hintShort: "辅助功能 五项全部开启",
     leftAuto: true,
     rightAuto: true,
-    assist: { transpose: true, sustain: "hold", black: true },
+    assist: { transpose: true, sustain: "hold", black: true, outOfScope: true, autoKeyVelocity: true },
     sustain: { mode: "hold", active: true },
     sustainHeld: true
   })
 };
-// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 20-main.js，这里只负责画。
-// 底部辅助状态区的五组内容。状态自己给了 pedal 就直接用，回放状态用的是录音事件里的踏板状态。
-function assistStatusItems(S) {
-  if (S.pedal) return S.pedal;
-  const assist = S.assist || { transpose: false, sustain: "off", black: false };
-  const sustain = S.sustain || { mode: "off", active: false };
-  const modeLabel = SUSTAIN_MODES.find(function (m) { return m.id === sustain.mode; }).label;
+// 主界面构建：按窗口尺寸和状态名画出完整主界面。状态数据在 main.js，这里只负责画。
+// 底部状态栏最终口径：只保留手动踏板和延音保持两项，其余辅助功能不在底部显示。
+// 回放期间这两项跟录音事件里的踏板和延音状态，手动踏板的提示文字改成「录音」。
+function statusBarItems(S) {
+  const replay = S.playbackLock === true;
+  const recorded = S.pedal || {};
+  const manualPedal = replay ? recorded.manualPedal === true : S.manualPedal === true;
+  const sustainHeld = replay ? recorded.sustainHeld === true : S.sustainHeld === true;
   return [
-    { label: "手动踏板 " + (S.manualPedal ? "已踩下" : "未踩下"), hint: "空格", on: S.manualPedal === true },
-    { label: "自动升降调 " + (assist.transpose ? "开启" : "关闭"), hint: "对齐目标音高", on: assist.transpose === true },
-    { label: "延音模式 " + modeLabel, hint: "按音符时间", on: sustain.mode !== "off" },
-    { label: "自动黑键 " + (assist.black ? "开启" : "关闭"), hint: "系统代弹", on: assist.black === true },
-    { label: S.sustainHeld ? "延音保持中" : "延音未保持", on: S.sustainHeld === true }
+    { key: "pedal", label: "手动踏板 " + (manualPedal ? "已踩下" : "未踩下"), hint: replay ? "录音" : "空格", on: manualPedal },
+    { key: "sustainHeld", label: sustainHeld ? "延音保持中" : "延音未保持", hint: null, on: sustainHeld }
   ];
 }
 
@@ -1597,6 +1895,21 @@ function buildMain(page, name, w, h, stateName) {
     infoLine: S.infoLine, targetLine: S.targetLine, modeLine: S.modeLine,
     card: S.card, hitLineColor: S.hitLineColor, playback: S.playback || null
   });
+  // 开始前的 3 秒倒计时：屏幕压暗，正中央只显示大号数字 3、2、1，不带「即将开始」文字。
+  // 倒计时期间曲谱时钟不推进、不做目标推进判定、不触发自动演奏发声；取消后不会误启动。
+  if (S.countdown) {
+    const midX = Math.round(M.keysW / 2);
+    const midY = Math.round(M.screenH / 2);
+    rect(screen, { name: "CountdownScrim", x: 0, y: 0, w: M.keysW, h: M.screenH, fill: solid("#000000", 0.58) });
+    ellipse(screen, { name: "CountdownGlow", x: midX - 110, y: midY - 110, w: 220, h: 220, fill: gradR([stop(0, "#FFB347", 0.45), stop(1, "#FFB347", 0)]) });
+    ellipse(screen, {
+      name: "CountdownPlate", x: midX - 74, y: midY - 74, w: 148, h: 148,
+      fill: gradR([stop(0, "#FFF3C4"), stop(0.6, "#D8B25A"), stop(1, "#7C5B1F")]),
+      effects: [shadow("DROP_SHADOW", "#000000", 0.75, 0, 6, 14), shadow("INNER_SHADOW", "#000000", 0.35, 0, 2, 6)]
+    });
+    ring(screen, { name: "CountdownRing", x: midX - 82, y: midY - 82, w: 164, h: 164, stroke: solid("#F3DC9A", 0.9), strokeWeight: 2 });
+    text(screen, String(S.countdown), { x: midX - 74, middleY: midY, width: 148, align: "CENTER", size: 88, font: FONT.cjkBold, fill: solid(THEME_A.plateInk), name: "CountdownNumber" });
+  }
 
   const barX = M.side;
   const barW = M.keysW;
@@ -1626,7 +1939,8 @@ function buildMain(page, name, w, h, stateName) {
   const btnX = innerX + PLATE_W + 12;
   labeledButton(holder, { x: btnX, y: M.bar1Y + 8, label: "更换曲谱", icon: "score", theme: THEME_A, disabled: S.scoreDisabled });
   labeledButton(holder, { x: btnX + 72, y: M.bar1Y + 8, label: "移除曲谱", icon: "eject", theme: THEME_A, disabled: removeDisabled });
-  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
+  // 停止态写「播放」，暂停态和播放中写「继续」。文案由状态给出，画面不写死。
+  labeledButton(holder, { x: btnX + 144, y: M.bar1Y + 8, label: S.transport.playLabel || "继续", icon: "play", theme: THEME_A, primary: S.transport.playPrimary, disabled: S.transport.playDisabled });
   labeledButton(holder, { x: btnX + 216, y: M.bar1Y + 8, label: "暂停", icon: "pause", theme: THEME_A, disabled: S.transport.pauseDisabled });
   labeledButton(holder, { x: btnX + 288, y: M.bar1Y + 8, label: "重新开始", icon: "restart", theme: THEME_A, disabled: S.transport.restartDisabled });
   const timeX = barX + barW - 12 - 101;
@@ -1654,23 +1968,31 @@ function buildMain(page, name, w, h, stateName) {
     silk(holder, "曲谱控制已锁定", { x: railX, y: M.bar1Y + 52, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "ProgressLocked" });
   }
 
-  // 控制横梁二：跟弹模式、左右手音区、录制、辅助模式、录音记录、按键映射。
-  // 状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
+  // 控制横梁二：自动演奏、自由跟弹、等待模式、区间练习，一条竖向分割线，录制、录音记录、辅助功能、按键映射。
+  // 模式区与录制用分割线隔开；状态控件用居中环形背光；音区指示牌只显示内部状态，不承担调整操作。
   woodPanel(holder, { name: "ControlBar2", x: barX, y: M.bar2Y, w: barW, h: BAR_H, tones: ["#8A5528", "#72431E", "#54301A"], lines: 40, bands: 2, seed: 41, radius: 6, effects: [shadow("DROP_SHADOW", "#000000", 0.6, 0, 6, 10), shadow("INNER_SHADOW", "#000000", 0.4, 0, 2, 5)] });
   let cx = innerX;
+  // 自动演奏：系统按曲谱原音高自动发声，用户可以同时按键加花。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自动演奏", icon: "autoPlay", state: true, on: S.mode === "auto", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "自由跟弹", icon: "note", state: true, on: S.mode === "free", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "等待模式", icon: "clock", state: true, on: S.mode === "wait", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
   cx += 72;
-  // 录制中按钮标签带计时，宽度随之加宽，后面的控件按实际宽度顺延。
-  const recW = S.recordTimer ? 104 : 72;
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: recW, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
-  cx += recW;
-  // 辅助模式入口紧挨录制按钮，统一管理自动升降调、延音模式和自动黑键。
-  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助模式", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
+  // 区间练习：点击打开起始与结束小节设置，确认后进入区间练习。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "区间练习", icon: "rangeLoop", state: true, on: S.mode === "range", ledColor: THEME_A.ledOn, theme: THEME_A, disabled: modeDisabled });
+  cx += 72;
+  // 竖向分割线：把模式区和录制隔开。占位 40，左右各 19 加 2 像素线宽。
+  rect(holder, { name: "Bar2Divider", x: cx + 19, y: M.bar2Y + 16, w: 2, h: 44, fill: gradV([stop(0, "#6E521C"), stop(0.5, "#F3DC9A"), stop(1, "#6E521C")]) });
+  cx += 40;
+  // 录制按钮固定 72 宽：计时写进标签，12 号字实测约 57 像素，放得下，不随计时加宽。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, w: 72, label: S.recordTimer ? "录制 " + S.recordTimer : "录制", icon: "record", state: true, on: S.recording, ledColor: "#FF4D4D", theme: THEME_A, disabled: S.recordDisabled === true });
   cx += 72;
   // 录音记录入口：打开保存、回放与导出管理面板。
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "录音记录", icon: "list", theme: THEME_A });
+  cx += 72;
+  // 辅助功能入口：统一管理自动升降调、延音模式、自动黑键和超范围自动代弹。
+  labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "辅助功能", icon: "assist", state: true, on: assistAny, ledColor: THEME_A.ledOn, theme: THEME_A, disabled: locked });
   cx += 72;
   labeledButton(holder, { x: cx, y: M.bar2Y + 8, label: "按键映射", icon: "keyboard", theme: THEME_A, disabled: locked });
   cx += 72;
@@ -1716,9 +2038,64 @@ function buildMain(page, name, w, h, stateName) {
   silk(holder, "左手 " + leftRange + " · Q 降八度 E 升八度 · " + (S.leftAuto ? "自动对齐" : "手动") + overlapText, { x: M.side, y: rangeY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextLeft" });
   silk(holder, "右手 " + rightRange + " · , 降八度 . 升八度 · " + (S.rightAuto ? "自动对齐" : "手动"), { x: M.side + M.keysW - 320, y: rangeY, width: 320, align: "RIGHT", size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeTextRight" });
 
-  // 底部辅助状态区：一行五组独立指示灯，不放踏板实体，也不承担开关操作。
+  // 底部状态栏：外框沿用原木横梁，内容由共用的 assistStatusBar 画，主界面和所有面板一致。
+  // 两项靠左紧挨排布，固定间距在 assistStatusBar 里，右侧空间自然留白。
   woodPanel(holder, { name: "AssistStatusBar", x: barX, y: M.statusY, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
-  assistStatusBar(holder, { theme: THEME_A, x: barX + 28, y: M.statusY + 24, span: barW - 56, items: assistStatusItems(S) });
+  assistStatusBar(holder, {
+    theme: THEME_A, x: barX + 28, y: M.statusY + 24,
+    bar: { x: barX, y: M.statusY, w: barW, h: STATUS_H },
+    items: statusBarItems(S),
+    volumePercent: S.volumePercent === undefined ? VOLUME_DEFAULT_PERCENT : S.volumePercent
+  });
+  return holder;
+}
+
+// 音量控件细节画板：只画喇叭按钮、滑杆和百分比，三态各一行，导出时放大看声波弧和填充色块。
+function buildVolumeDetailFrame(page, name) {
+  const w = 300;
+  const barH = 60;
+  const labelH = 26;
+  const pad = 16;
+  const h = pad + 3 * (labelH + barH) + pad;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [100, 0, 150];
+  rows.forEach(function (percent, i) {
+    const top = pad + i * (labelH + barH);
+    const barY = top + labelH;
+    silk(holder, percent + "% 状态", { x: 16, y: top, size: 13, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeDetailTitle/" + percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + percent, x: 0, y: barY, w: w, h: barH, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 0, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    statusVolumeSlot(holder, { theme: THEME_A, bar: { x: 0, y: barY, w: w, h: barH }, percent: percent });
+  });
+  return holder;
+}
+
+// 底栏音量三态对比画板：同一条底栏构建函数画三条横梁，音量分别是 100%、0%、150%。
+// 三条横梁的灯行排布完全一样，只改音量，用来核对图标、滑珠位置和百分比固定宽度。
+function buildVolumeStatesFrame(page, name) {
+  const w = 1440;
+  const headH = 56;
+  const rowGap = 56;
+  const h = headH + 3 * (STATUS_H + rowGap) + 24;
+  const holder = box(page, { name: name, x: 0, y: 0, w: w, h: h, clip: true, fill: solid("#2A1608") });
+  woodPanel(holder, { name: "BodyWood", x: 0, y: 0, w: w, h: h, tones: ["#5E3719", "#4B2A11", "#2E1709"], lines: Math.round(h / 3), bands: 6, seed: 3, radius: 0, effects: [] });
+  const rows = [
+    { title: "100% 正常：喇叭带两道声波，滑珠在三分之二处", percent: 100 },
+    { title: "0% 静音：喇叭换成叉，滑珠停在最左，轨道略暗", percent: 0 },
+    { title: "150% 最大：滑珠到最右，百分比仍占同一个固定宽度", percent: 150 }
+  ];
+  const barX = 44;
+  const barW = w - 88;
+  rows.forEach(function (row, i) {
+    const top = headH + i * (STATUS_H + rowGap);
+    silk(holder, row.title, { x: barX, y: top - 28, size: 14, font: FONT.cjkMedium, color: THEME_A.silk, name: "VolumeStateTitle/" + row.percent });
+    woodPanel(holder, { name: "AssistStatusBar/" + row.percent, x: barX, y: top, w: barW, h: STATUS_H, tones: ["#6A3E1B", "#573115", "#3A1F0C"], lines: 26, bands: 1, seed: 55, radius: 8, effects: [shadow("INNER_SHADOW", "#000000", 0.6, 0, 3, 8)] });
+    assistStatusBar(holder, {
+      theme: THEME_A, x: barX + 28, y: top + 24,
+      bar: { x: barX, y: top, w: barW, h: STATUS_H },
+      items: statusBarItems(MAIN_STATES.free), volumePercent: row.percent
+    });
+  });
   return holder;
 }
 // 默认键位画板：双手独立音区方案，标明 24 个音符键、左右手独立音区、黑键位置和 5 个保留控制键。
@@ -2098,11 +2475,12 @@ function recordProgress(parent, o) {
     effects: o.dim ? undefined : [shadow("DROP_SHADOW", "#000000", 0.7, 0, 3, 5)].concat(o.glow ? [shadow("DROP_SHADOW", "#FFB347", 0.8, 0, 0, 8)] : [])
   });
 }
-// 辅助模式配置弹窗：统一管理自动升降调、延音模式和自动黑键。
-// 三个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
+// 辅助功能配置弹窗：统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度。
+// 五个配置项各用一个独立 select：每个 select 只控制对应功能，不影响其他辅助功能的组合开启。
 // 所有辅助功能默认关闭；Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。
+// 自动按键力度开启后，手弹力度按谱面三级取音，并覆盖 Shift 轻弹与鼠标落点；底部状态栏仍只显示手动踏板和延音保持两项。
 
-const ASSIST_PANEL = { w: 620, h: 500 };
+const ASSIST_PANEL = { w: 620, h: 696 };
 
 // 开关型配置项的两个选项。延音模式用自己的三档。
 const ASSIST_ON_OFF = [
@@ -2113,31 +2491,48 @@ const ASSIST_ON_OFF = [
 const ASSIST_ROWS = [
   { id: "transpose", title: "自动升降调", desc: "按曲谱目标音高调整左右手有效映射，实际发声与曲谱一致", options: ASSIST_ON_OFF },
   { id: "sustain", title: "延音模式", desc: "三档可选；手动空格可以叠加", options: SUSTAIN_MODES },
-  { id: "black", title: "自动黑键", desc: "曲谱目标中的黑键由系统自动发声，用户只负责白键", options: ASSIST_ON_OFF }
+  { id: "black", title: "自动黑键", desc: "曲谱目标中的黑键由系统自动发声，用户只负责白键", options: ASSIST_ON_OFF },
+  { id: "outOfScope", title: "超范围自动代弹", desc: "关闭时另一只手补位与满载兜底；开启后直接自动代弹。", options: ASSIST_ON_OFF },
+  { id: "autoKeyVelocity", title: "自动按键力度", desc: "开启后手弹力度按谱面三级取音，覆盖 Shift 与鼠标落点", options: ASSIST_ON_OFF }
 ];
 
-// 三项全部开启时各自的选中值。
-const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on" };
+// 五项全部开启时各自的选中值。
+const ASSIST_ALL_ON = { transpose: "on", sustain: "hold", black: "on", outOfScope: "on", autoKeyVelocity: "on" };
 
-// select 尺寸。三行统一宽度，展开的菜单与 select 等宽。
+// select 尺寸。五行统一宽度，展开的菜单与 select 等宽。
 const ASSIST_SELECT_W = 168;
 const ASSIST_SELECT_H = 36;
 
-// variant 为 "allOn" 时三项全部开启；"sustainOpen" 时延音模式的 select 展开；否则三项全部关闭。
+// 行高 76、行距 88 沿用旧版，面板高度按新增的一行自然扩展。
+// 说明区从第五行下方开始，行距 22，保证 1024×720 下面板和「完成」按钮都完整可见。
+const ASSIST_ROW_H = 76;
+const ASSIST_ROW_PITCH = 88;
+const ASSIST_NOTE_Y = 440;
+const ASSIST_NOTE_PITCH = 22;
+
+// 面板底部说明。三级取音占两行，其余规则各占一行。
+const ASSIST_NOTES = [
+  "五个配置项各用一个独立 select，互不影响组合开启；手动操作不改变选中项。",
+  "自动按键力度开启后覆盖 Shift 轻弹与鼠标落点，手弹按三级取音：",
+  "当前目标组同音 → 当前时间窗同音（重叠取最近开始）→ 80 兜底。",
+  "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。"
+];
+
+// variant 为 "allOn" 时五项全部开启；"sustainOpen" 时延音模式的 select 展开；否则五项全部关闭。
 function buildAssistPanel(page, name, w, h, variant) {
   const allOn = variant === "allOn";
   const openSustain = variant === "sustainOpen";
   const holder = buildMain(page, name, w, h, allOn ? "assistAllOn" : "free");
   const m = modalPanel(holder, {
     theme: THEME_A, frameW: w, frameH: h, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h,
-    title: "辅助模式",
-    subtitle: "统一管理自动升降调、延音模式和自动黑键；默认全部关闭，手动操作不会改变选中项。"
+    title: "辅助功能",
+    subtitle: "统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度；默认全部关闭。"
   });
   const panel = m.panel;
   const rowW = ASSIST_PANEL.w - 64;
   ASSIST_ROWS.forEach(function (row, i) {
-    const y = m.contentY + i * 88;
-    const rowNode = panelRow(panel, { name: row.id, x: 32, y: y, w: rowW, h: 76 });
+    const y = m.contentY + i * ASSIST_ROW_PITCH;
+    const rowNode = panelRow(panel, { name: row.id, x: 32, y: y, w: rowW, h: ASSIST_ROW_H });
     text(rowNode, row.title, { x: 16, y: 14, size: 14, font: FONT.cjkMedium, fill: solid(THEME_A.silk), name: "AssistTitle/" + row.id });
     text(rowNode, row.desc, { x: 16, y: 40, size: 12, font: FONT.cjk, fill: solid(THEME_A.silk), name: "AssistDesc/" + row.id });
     selectBox(rowNode, {
@@ -2150,16 +2545,82 @@ function buildAssistPanel(page, name, w, h, variant) {
   if (openSustain) {
     const row = ASSIST_ROWS[1];
     selectMenu(panel, {
-      name: row.id, x: 32 + rowW - 16 - ASSIST_SELECT_W, y: m.contentY + 88 + 20 + ASSIST_SELECT_H + 4,
+      name: row.id, x: 32 + rowW - 16 - ASSIST_SELECT_W, y: m.contentY + ASSIST_ROW_PITCH + 20 + ASSIST_SELECT_H + 4,
       w: ASSIST_SELECT_W, itemH: 32, options: row.options, value: row.options[0].id, theme: THEME_A
     });
   }
-  silk(panel, "三个配置项各用一个独立 select，每个只控制对应功能，不影响其他辅助功能的组合开启。", { x: 32, y: m.contentY + 264, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "辅助功能只调整运行时有效映射，不改写曲谱音高、实际录制音高和已保存的自定义映射。", { x: 32, y: m.contentY + 288, size: 12, font: FONT.cjk, color: THEME_A.silk });
-  silk(panel, "Q、E、逗号、句号和空格只产生当次手动控制效果，不改变这里的选中项。", { x: 32, y: m.contentY + 312, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  ASSIST_NOTES.forEach(function (note, i) {
+    silk(panel, note, { x: 32, y: m.contentY + ASSIST_NOTE_Y + i * ASSIST_NOTE_PITCH, size: 12, font: FONT.cjk, color: THEME_A.silk });
+  });
   panelFooter(panel, { theme: THEME_A, w: ASSIST_PANEL.w, h: ASSIST_PANEL.h, secondary: [], primary: "完成" });
   return holder;
-}// 自定义映射面板与按键捕获面板。
+}
+// 区间练习设置弹窗：选择起始小节和结束小节，只练习并判定区间内的目标组。
+// 区间限制在曲谱实际小节范围内，超出范围的选项不出现；起始大于结束时结束小节自动收敛为起始小节，收敛后只给说明提示，不做报错。
+// 弹完区间最后一组后自动回到起始小节的目标起点，轮与轮之间不触发 3 秒倒计时。
+
+const RANGE_PANEL = { w: 560, h: 420 };
+
+// 曲谱小节候选。示例曲谱共 12 小节，3/4 拍；超出实际小节范围的选项不出现。
+const RANGE_BAR_TOTAL = 12;
+const RANGE_BAR_OPTIONS = [];
+for (let i = 1; i <= RANGE_BAR_TOTAL; i++) {
+  RANGE_BAR_OPTIONS.push({ id: String(i), label: "第 " + i + " 小节" });
+}
+
+// 默认区间是第 1 到第 4 小节。收敛示例是起始第 8 小节、结束第 4 小节，结束小节收敛为第 8 小节，两个下拉框都显示收敛后的合法值。
+const RANGE_DEFAULT = { start: "1", end: "4" };
+const RANGE_INVALID = { start: "8", end: "4" };
+
+// variant 为 "invalid" 时演示范围自动收敛；否则是默认区间。
+function buildRangePanel(page, name, w, h, variant) {
+  const clamped = variant === "invalid";
+  const picked = clamped ? RANGE_INVALID : RANGE_DEFAULT;
+  const start = picked.start;
+  const end = clamped ? picked.start : picked.end;
+  const holder = buildMain(page, name, w, h, "free");
+  const m = modalPanel(holder, {
+    theme: THEME_A, frameW: w, frameH: h, w: RANGE_PANEL.w, h: RANGE_PANEL.h,
+    title: "区间练习",
+    subtitle: "只练习并判定所选小节区间内的目标组；弹完最后一组自动回到起始小节。"
+  });
+  const panel = m.panel;
+  const rowW = RANGE_PANEL.w - 64;
+  const rows = [
+    { id: "start", title: "起始小节", desc: "区间第一组所在的小节", value: start },
+    { id: "end", title: "结束小节", desc: "弹完这一小节的最后一组后回到起始小节", value: end }
+  ];
+  rows.forEach(function (row, i) {
+    const y = m.contentY + i * 76;
+    // 收敛后两个下拉框都是合法值，行上不加任何错误描边。
+    const rowNode = panelRow(panel, {
+      name: row.id, x: 32, y: y, w: rowW, h: 64
+    });
+    text(rowNode, row.title, { x: 16, y: 12, size: 14, font: FONT.cjkMedium, fill: solid(THEME_A.silk), name: "RangeTitle/" + row.id });
+    text(rowNode, row.desc, { x: 16, y: 38, size: 12, font: FONT.cjk, fill: solid(THEME_A.silk), name: "RangeDesc/" + row.id });
+    selectBox(rowNode, {
+      name: row.id, x: rowW - 16 - 168, y: 14, w: 168, h: 36,
+      options: RANGE_BAR_OPTIONS, value: row.value, theme: THEME_A
+    });
+  });
+  // 循环提示与范围说明固定在两行下面，发生自动收敛时再补一行琥珀色说明提示。
+  const noteY = m.contentY + 160;
+  silk(panel, "循环：弹完第 " + end + " 小节最后一组后自动回到第 " + start + " 小节，轮与轮之间不倒计时。", {
+    x: 32, y: noteY, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeLoopNote"
+  });
+  silk(panel, "曲谱：小步舞曲 · 3/4 拍 · 共 " + RANGE_BAR_TOTAL + " 小节；超出范围的选项不可选。", {
+    x: 32, y: noteY + 24, size: 12, font: FONT.cjk, color: THEME_A.silk, name: "RangeScopeNote"
+  });
+  if (clamped) {
+    // 复用既有琥珀色，不新增色值；N 取画板上结束小节下拉框实际显示的收敛值。
+    silk(panel, "已自动调整结束小节为第 " + end + " 小节", {
+      x: 32, y: noteY + 48, size: 12, font: FONT.cjkMedium, color: THEME_A.modeInk, name: "RangeClampNote"
+    });
+  }
+  panelFooter(panel, { theme: THEME_A, w: RANGE_PANEL.w, h: RANGE_PANEL.h, secondary: ["取消"], primary: "开始练习" });
+  return holder;
+}
+// 自定义映射面板与按键捕获面板。
 // 24 个音符键按音高排列，左手 C3–B3、右手 C4–B4，保留控制键单独成组，冲突项标红并给出两个解决方向。
 
 const LEFT_NOTE_ORDER = ["C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3"];
@@ -3061,9 +3522,9 @@ const GEO = {
   noteH: 110,       // 画面下方标注区高度
   rowLevels: [60, 88, 116, 144, 172, 200, 228, 256, 284, 312, 340, 368, 396, 424, 452, 480],  // 行内走线区里可用的水平层，相对小组顶边
   gapLevels: [150, 200, 250, 300, 350, 400, 450],  // 小组之间走线区里可用的水平层，相对上一小组底边
-  laneStart: -1120, // 左侧通道里第一条竖线的 x
+  laneStart: -1420, // 左侧通道里第一条竖线的 x
   laneStep: 30,     // 左侧通道里竖线之间的间距
-  laneCount: 34     // 左侧通道里可用的竖线数量，最右一条在 x=-130，全部落在内容区左侧
+  laneCount: 44     // 左侧通道里可用的竖线数量，最右一条在 x=-130，全部落在内容区左侧
 };
 
 // 条件节点的内容。id 在引导线里引用。
@@ -3077,7 +3538,9 @@ const CONDITIONS = {
   C7: { w: 560, h: 150, title: "条件：自动升降调目标音高", lines: ["左右手分别计算，互不影响", "按目标音高对齐有效映射", "不改写曲谱音高和自定义映射", "未加载曲谱时不执行"] },
   C8: { w: 560, h: 150, title: "条件：延音模式", lines: ["关闭时不自动延音", "持续延音一直保持", "曲谱延音按音符时间和停顿判断", "手动空格叠加，不关闭延音模式"] },
   C9: { w: 560, h: 150, title: "条件：自动黑键目标", lines: ["只接管曲谱目标中的黑键", "混合和弦只等待剩余白键", "纯黑键目标由系统完成后推进", "未加载曲谱时不执行"] },
-  C10: { w: 560, h: 150, title: "条件：辅助模式", lines: ["所有辅助功能默认关闭", "三个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射"] }
+  C10: { w: 560, h: 170, title: "条件：辅助功能", lines: ["所有辅助功能默认关闭", "五个配置项各用一个独立 select", "手动操作不改变选中项", "只调整运行时有效映射", "超范围时另一只手补位，不暂停跟弹", "底部只显示手动踏板和延音保持两项"] },
+  C11: { w: 560, h: 170, title: "条件：开始前 3 秒倒计时", lines: ["播放、继续、重新开始都先倒数", "倒计时期间曲谱不推进、不自动发声", "暂停、停止、切换模式或移除曲谱会取消", "取消后不会误启动", "区间循环不倒计时"] },
+  C12: { w: 560, h: 170, title: "条件：区间练习范围", lines: ["起始小节不大于结束小节", "限制在曲谱实际小节范围内", "越界自动收敛并提示", "弹完最后一组回到起始小节", "练习中视为非空闲，回放入口禁用"] }
 };
 
 // 分区、小组与画面。frame 是画板名，note 是画面下方的标注，cond 是条件节点 id。
@@ -3387,18 +3850,61 @@ const CANVAS_PARTS = [
   },
   {
     id: "P13",
-    title: "Part 13 辅助模式配置",
-    sub: "辅助模式入口在录制按钮旁，统一管理自动升降调、延音模式和自动黑键；三个配置项各用一个独立 select，所有辅助功能默认关闭，下方显示独立状态指示灯。",
+    title: "Part 13 辅助功能配置",
+    sub: "辅助功能入口在录音记录右侧，统一管理自动升降调、延音模式、自动黑键、超范围自动代弹和自动按键力度；五个配置项各用一个独立 select，所有辅助功能默认关闭，底部状态栏只显示手动踏板和延音保持两项。",
     rows: [
       {
         id: "P13R1",
-        title: "小组 13-1 辅助模式弹窗",
+        title: "小组 13-1 辅助功能弹窗",
         items: [
           { cond: "C10" },
-          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助模式打开，默认三项全部关闭。" },
+          { frame: "A-55-辅助模式配置", note: "入口：主界面点击辅助功能打开，默认五项全部关闭。" },
           { frame: "A-55-辅助模式配置-1024", note: "同一面板在 1024×720 最小窗口下的版本。" },
-          { frame: "A-56-辅助模式全部开启", note: "静态状态：三项全部开启，下方指示灯同步点亮。" },
+          { frame: "A-56-辅助模式全部开启", note: "静态状态：五项全部开启；底部状态栏仍只显示手动踏板和延音保持两项。" },
           { frame: "A-58-辅助模式延音下拉展开", note: "延音模式 select 展开：三个选项完整展示，菜单不超出弹窗。" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "P14",
+    title: "Part 14 自动演奏、区间练习与开始倒计时",
+    sub: "载入完成停在停止态，点播放、继续或重新开始都先倒数 3 秒；自动演奏按曲谱原音高自动发声；区间练习只判定所选小节区间并循环回到起点。",
+    rows: [
+      {
+        id: "P14R1",
+        title: "小组 14-1 载入待播放与播放倒计时",
+        items: [
+          { frame: "A-59-载入完成待播放", note: "入口状态：曲谱载入完成但停在停止态，进度 0，目标第 1 组，按钮写「播放」。" },
+          { frame: "A-60-播放倒计时", note: "过渡状态：点「播放」后屏幕中央倒数 3、2、1，期间曲谱不推进。" }
+        ]
+      },
+      {
+        id: "P14R2",
+        title: "小组 14-2 继续与重新开始倒计时",
+        items: [
+          { cond: "C11" },
+          { frame: "A-61-继续倒计时", note: "过渡状态：暂停后点「继续」，倒数结束后从原进度恢复。" },
+          { frame: "A-62-重新开始倒计时", note: "过渡状态：播放中点「重新开始」，回到开头并倒数。" }
+        ]
+      },
+      {
+        id: "P14R3",
+        title: "小组 14-3 自动演奏",
+        items: [
+          { frame: "A-63-自动演奏中", note: "静态状态：系统按曲谱原音高自动发声并高亮琴键，用户可同时加花。" }
+        ]
+      },
+      {
+        id: "P14R4",
+        title: "小组 14-4 区间练习",
+        items: [
+          { cond: "C12" },
+          { frame: "A-66-区间练习设置", note: "入口：点区间练习打开，选起始小节和结束小节。" },
+          { frame: "A-66-区间练习设置-1024", note: "同一面板在 1024×720 最小窗口下的版本。" },
+          { frame: "A-67-区间练习范围非法", note: "分支状态：起始大于结束时结束小节自动收敛并提示。" },
+          { frame: "A-64-区间练习中", note: "静态状态：只判定区间内的目标组，弹对全部用户目标音才推进。" },
+          { frame: "A-65-区间练习回到起点", note: "分支状态：弹完区间最后一组回到起始小节，不倒计时。" }
         ]
       }
     ]
@@ -3499,7 +4005,7 @@ const CANVAS_ARROWS = [
   { id: "F82", from: "C7", to: "A-48-自动升降调未加载曲谱不执行", text: "未加载曲谱 → 不执行调整" },
   { id: "F83", from: "A-47-自动升降调已开启", to: "A-44-左手音区独立调整", text: "手动按 Q 或 E → 只做当次调整，不关闭自动升降调" },
 
-  { id: "F84", from: "A-01-1440x900 主界面", to: "C8", text: "在辅助模式里选择延音模式 → 按模式生效" },
+  { id: "F84", from: "A-01-1440x900 主界面", to: "C8", text: "在辅助功能里选择延音模式 → 按模式生效" },
   { id: "F85", from: "C8", to: "A-39-延音模式持续延音", text: "持续延音 → 开启后一直保持延音" },
   { id: "F86", from: "C8", to: "A-40-延音模式曲谱延音", text: "曲谱延音 → 目标音符开始时踩下" },
   { id: "F87", from: "A-40-延音模式曲谱延音", to: "A-41-曲谱延音停顿释放", text: "曲谱停顿达到一拍 → 延音释放" },
@@ -3515,8 +4021,8 @@ const CANVAS_ARROWS = [
   { id: "F96", from: "C9", to: "A-53-自动黑键未加载曲谱不执行", text: "未加载曲谱 → 不执行，琴键保持手动" },
   { id: "F97", from: "A-50-自动黑键纯黑键目标", to: "A-52-自动黑键同一目标不重复", text: "同一目标黑键 → 只产生一次发声事件" },
 
-  { id: "F98", from: "A-01-1440x900 主界面", to: "C10", text: "点击辅助模式 → 打开统一配置弹窗" },
-  { id: "F99", from: "C10", to: "A-55-辅助模式配置", text: "默认状态 → 三个辅助功能全部关闭" },
+  { id: "F98", from: "A-01-1440x900 主界面", to: "C10", text: "点击辅助功能 → 打开统一配置弹窗" },
+  { id: "F99", from: "C10", to: "A-55-辅助模式配置", text: "默认状态 → 四个辅助功能全部关闭" },
   { id: "F100", from: "A-55-辅助模式配置", to: "A-55-辅助模式配置-1024", text: "窗口缩到 1024×720 → 同一面板的最小窗口版本" },
   { id: "F101", from: "A-55-辅助模式配置", to: "A-56-辅助模式全部开启", text: "逐项开启 → 下方指示灯同步点亮" },
   { id: "F102", from: "A-56-辅助模式全部开启", to: "A-49-自动黑键混合和弦", text: "开启自动黑键 → 目标黑键由系统接管" },
@@ -3526,7 +4032,24 @@ const CANVAS_ARROWS = [
   { id: "F105", from: "A-54-单轨分割点设置", to: "A-02-等待模式", text: "确认分割点 → 主界面按分手结果跟弹" },
   { id: "F106", from: "A-46-跨域和弦双手承接", to: "A-57-音区重叠", text: "继续调整音区 → 两手音区重叠，保留设置不纠正" },
 
-  { id: "F107", from: "A-55-辅助模式配置", to: "A-58-辅助模式延音下拉展开", text: "展开延音模式 select → 三个选项完整展示" }
+  { id: "F107", from: "A-55-辅助模式配置", to: "A-58-辅助模式延音下拉展开", text: "展开延音模式 select → 三个选项完整展示" },
+
+  { id: "F108", from: "A-09-轨道与声部选择", to: "A-59-载入完成待播放", text: "确认轨道与声部 → 载入完成，停在停止态，不自动播放" },
+  { id: "F109", from: "A-54-单轨分割点设置", to: "A-59-载入完成待播放", text: "确认分割点 → 载入完成，停在停止态，不自动播放" },
+  { id: "F110", from: "A-59-载入完成待播放", to: "A-60-播放倒计时", text: "点击播放 → 屏幕中央先倒数 3、2、1" },
+  { id: "F111", from: "A-60-播放倒计时", to: "A-01-1440x900 主界面", text: "倒计时结束 → 曲谱开始推进，进入跟弹" },
+  { id: "F112", from: "A-05-暂停", to: "A-61-继续倒计时", text: "点击继续 → 先倒数 3、2、1 再从原进度恢复" },
+  { id: "F113", from: "A-63-自动演奏中", to: "A-62-重新开始倒计时", text: "点击重新开始 → 回到开头并倒数 3、2、1" },
+  { id: "F114", from: "A-61-继续倒计时", to: "A-02-等待模式", text: "倒计时结束 → 从原进度继续跟弹" },
+  { id: "F115", from: "A-62-重新开始倒计时", to: "A-63-自动演奏中", text: "倒计时结束 → 从曲谱开头重新开始" },
+  { id: "F116", from: "A-01-1440x900 主界面", to: "A-63-自动演奏中", text: "点击自动演奏 → 系统按曲谱原音高自动发声" },
+  { id: "F117", from: "A-02-等待模式", to: "A-66-区间练习设置", text: "点击区间练习 → 打开起始与结束小节设置" },
+  { id: "F118", from: "A-66-区间练习设置", to: "A-66-区间练习设置-1024", text: "窗口缩到 1024×720 → 同一面板的最小窗口版本" },
+  { id: "F119", from: "A-66-区间练习设置", to: "A-67-区间练习范围非法", text: "起始小节大于结束小节 → 结束小节自动收敛并提示" },
+  { id: "F120", from: "A-66-区间练习设置", to: "A-64-区间练习中", text: "确认区间 → 只判定区间内的目标组" },
+  { id: "F121", from: "A-67-区间练习范围非法", to: "A-64-区间练习中", text: "收敛后确认 → 进入区间练习" },
+  { id: "F122", from: "A-64-区间练习中", to: "A-65-区间练习回到起点", text: "弹完区间最后一组 → 回到起始小节，不倒计时" },
+  { id: "F123", from: "A-64-区间练习中", to: "A-22-录音记录列表", text: "区间练习进行中 → 模拟器非空闲，回放入口禁用" }
 ];
 // 画布布局与引导线布线：按方案摆好画板，再画分区标题、小组标题、画面标注、条件节点和引导线。
 // 布线带碰撞检查：线段不穿过任何画板、条件节点和已放好的文字；同一分区内的引导线互不重叠，
@@ -3929,7 +4452,14 @@ const PLAY_STATES = [
   { name: "A-51-自动黑键非目标黑键手动", state: "autoBlackManual" },
   { name: "A-52-自动黑键同一目标不重复", state: "autoBlackNoRepeat" },
   { name: "A-53-自动黑键未加载曲谱不执行", state: "autoBlackNoScore" },
-  { name: "A-57-音区重叠", state: "handOverlap" }
+  { name: "A-57-音区重叠", state: "handOverlap" },
+  { name: "A-59-载入完成待播放", state: "loaded" },
+  { name: "A-60-播放倒计时", state: "countdownPlay" },
+  { name: "A-61-继续倒计时", state: "countdownResume" },
+  { name: "A-62-重新开始倒计时", state: "countdownRestart" },
+  { name: "A-63-自动演奏中", state: "autoPlay" },
+  { name: "A-64-区间练习中", state: "rangePractice" },
+  { name: "A-65-区间练习回到起点", state: "rangeLoop" }
 ];
 
 // 复杂面板，额外提供 1024×720 预览。
@@ -3957,7 +4487,9 @@ const PANELS = [
   { name: "A-34-导出下拉向上展开", build: buildLibraryPanel, small: true, variant: "exportUp" },
   { name: "A-55-辅助模式配置", build: buildAssistPanel, small: true, variant: "default" },
   { name: "A-56-辅助模式全部开启", build: buildAssistPanel, small: false, variant: "allOn" },
-  { name: "A-58-辅助模式延音下拉展开", build: buildAssistPanel, small: false, variant: "sustainOpen" }
+  { name: "A-58-辅助模式延音下拉展开", build: buildAssistPanel, small: false, variant: "sustainOpen" },
+  { name: "A-66-区间练习设置", build: buildRangePanel, small: true, variant: "default" },
+  { name: "A-67-区间练习范围非法", build: buildRangePanel, small: false, variant: "invalid" }
 ];
 
 // 列表面板的背景主界面状态取列表变体自己的设定；辅助模式全部开启用对应的底图；其余面板用自由跟弹。
@@ -4002,6 +4534,17 @@ FRAMES["A-17-默认键位"] = buildMappingBoard(page, "A-17-默认键位", MAPPI
 // 画布组织：按分区摆位，并画出分区标题、小组标题、画面标注、条件节点和引导线。
 const CANVAS_RESULT = buildCanvas(page, FRAMES);
 
+// 底栏音量三态对比画板不参与分区流程，放在画布下方独立区域。
+const volumeCompare = buildVolumeStatesFrame(page, "A-70-底栏音量三态对比");
+const canvasBottom = CANVAS_RESULT.parts.reduce(function (m, p) { return Math.max(m, p.bottom); }, 0);
+volumeCompare.x = 0;
+volumeCompare.y = canvasBottom + 600;
+
+// 音量控件细节画板同样不进分区流程，放在三态对比画板下方。
+const volumeDetail = buildVolumeDetailFrame(page, "A-71-音量控件细节");
+volumeDetail.x = 0;
+volumeDetail.y = volumeCompare.y + volumeCompare.height + 400;
+
 const CREATED = [];
 for (const p of figma.root.children) {
   for (const child of p.children) {
@@ -4025,7 +4568,7 @@ Object.keys(MAIN_STATES).forEach((name) => {
     recordDisabled: s.recordDisabled === true,
     playbackLock: s.playbackLock === true,
     keyStates: s.keyStates,
-    assistItems: assistStatusItems(s),
+    statusItems: statusBarItems(s),
     scoreDisabled: s.scoreDisabled,
     scoreLoaded: s.scoreLoaded !== false,
     removeDisabled: s.scoreLoaded === false || s.recording === true || s.playbackLock === true,

@@ -1,0 +1,139 @@
+name: Build Desktop Packages
+
+# 触发方式：
+# 1) 手动触发 workflow_dispatch：四个架构打包并上传构建产物（Artifacts），不建 Release；
+# 2) 面向 main 的 Pull Request：自动构建四架构验证并上传 Artifacts，不建 Release；
+# 3) 推送 v* 标签：打包通过。正式标签（不含 -rc / -test）额外按 CHANGELOG.md 与 package.json 校验版本，创建或更新 GitHub Release（标题「钢琴模拟器 <tag>」）并附上 4 个安装包；
+#    预发布标签（含 -rc 或 -test，例如 v0.1.0-rc.1）只上传 Artifacts，不建 Release；
+# 注意：普通分支推送（含 feat/**）不会触发本工作流，避免日常推代码消耗打包机资源。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - "main"
+
+# 默认只读权限；只有标签发版任务单独提权写 Release，遵循最小权限。
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x86_64
+            runner: windows-2022
+            platform: win
+            target: nsis
+            arch: x64
+            ext: exe
+          - name: windows-x86
+            runner: windows-2022
+            platform: win
+            target: nsis
+            arch: ia32
+            ext: exe
+          - name: macos-intel-x64
+            runner: macos-15-intel
+            platform: mac
+            target: dmg
+            arch: x64
+            ext: dmg
+          - name: macos-apple-arm64
+            runner: macos-15
+            platform: mac
+            target: dmg
+            arch: arm64
+            ext: dmg
+    env:
+      # 未配置代码签名证书时关闭自动证书查找，避免 CI 因找不到身份失败。
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build renderer bundle
+        run: npm run build
+
+      - name: Package installer with electron-builder
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --${{ matrix.platform }} ${{ matrix.target }} --${{ matrix.arch }} --publish never
+
+      - name: Verify artifact architecture and format
+        id: verify
+        shell: bash
+        run: node scripts/verify-desktop-artifact.mjs --platform=${{ matrix.platform }} --arch=${{ matrix.arch }} --ext=${{ matrix.ext }} --release-dir=release --output-file=artifact-path.txt
+
+      - name: Upload verified installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: piano-simulator-${{ matrix.name }}
+          path: ${{ steps.verify.outputs.artifact }}
+          if-no-files-found: error
+
+# 上面 Verify 步骤通过 GITHUB_OUTPUT 设置 artifact 输出，便于只上传已核验的安装包本体。
+
+  release:
+    name: Attach release packages to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc') && !contains(github.ref_name, '-test')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # release 任务默认没有工作区文件，先 checkout 拿到当前 tag 上的 CHANGELOG.md、package.json 与脚本。
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download all verified packages
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Generate release notes from CHANGELOG.md
+        id: notes
+        run: node scripts/generate-release-notes.mjs --tag="$GITHUB_REF_NAME" --packages-dir=packages --output-file=release/release-notes.md
+
+      # 首次发布走 create；重复执行同一 tag 时先 edit 更新标题和正文，再用 --clobber 覆盖同名附件。
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: ${{ steps.notes.outputs.title }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          TITLE="$RELEASE_TITLE"
+          NOTES="release/release-notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES"
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --title "$TITLE" --notes-file "$NOTES"
+          fi
