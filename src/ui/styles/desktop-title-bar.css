@@ -34,3 +34,39 @@
   color: #e8c88a;
   pointer-events: none;
 }
+
+/* 本地 Windows 外观预览三钮：46×32px 与 Windows 11 原生按钮尺寸一致；no-drag 保证悬停与点击不被拖拽拦截。 */
+.desktop-caption-preview {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: stretch;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.desktop-caption-btn {
+  appearance: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #f0d9a0;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.desktop-caption-btn:hover {
+  background: rgba(240, 217, 160, 0.12);
+  color: #ffe9b8;
+}
+
+.desktop-caption-btn.is-close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}

@@ -19,6 +19,8 @@ const {
   TITLE_BAR_OVERLAY_SYMBOL_COLOR,
   DEV_SERVER_URL_ENV,
   DOWNLOAD_DIR_ENV,
+  WIN_PREVIEW_ENV,
+  WIN_PREVIEW_ENABLED_VALUE,
 } = require("./constants.cjs");
 const { getContentType, resolveExistingAssetFile } = require("./lib/dist-protocol.cjs");
 const { buildUniqueSavePath } = require("./lib/downloads.cjs");
@@ -106,11 +108,17 @@ function createMainWindow() {
   // 模拟器不需要新开窗口，统一拦截 window.open。
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
+  // 本地 Windows 外观预览开关：在 Mac 上隐藏原生红绿灯，改由页面绘制 Windows 预览三钮；正式包不带此环境变量。
+  const winPreview = process.env[WIN_PREVIEW_ENV] === WIN_PREVIEW_ENABLED_VALUE;
+  if (winPreview && process.platform === MAC_PLATFORM && typeof mainWindow.setWindowButtonVisibility === "function") {
+    mainWindow.setWindowButtonVisibility(false);
+  }
+
   const devUrl = process.env[DEV_SERVER_URL_ENV];
   if (typeof devUrl === "string" && devUrl.length > 0) {
-    void mainWindow.loadURL(devUrl);
+    void mainWindow.loadURL(winPreview ? `${devUrl}?winPreview=1` : devUrl);
   } else {
-    void mainWindow.loadURL(APP_ENTRY_URL);
+    void mainWindow.loadURL(winPreview ? `${APP_ENTRY_URL}?winPreview=1` : APP_ENTRY_URL);
   }
   return mainWindow;
 }

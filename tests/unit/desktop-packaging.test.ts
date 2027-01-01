@@ -68,6 +68,7 @@ import {
   DESKTOP_TITLE_BAR_HEIGHT,
   getDesktopTitleBarPadding,
   resolveStageInnerHeight,
+  shouldSimulateWindowsCaption,
 } from "../../src/ui/model/desktop-title-bar.ts";
 
 describe("桌面 32px 木纹标题条布局避让", () => {
@@ -86,5 +87,12 @@ describe("桌面 32px 木纹标题条布局避让", () => {
     expect(resolveStageInnerHeight(720 + DESKTOP_TITLE_BAR_HEIGHT, DESKTOP_TITLE_BAR_HEIGHT)).toBe(720);
     expect(resolveStageInnerHeight(900, 0)).toBe(900);
     expect(resolveStageInnerHeight(10, DESKTOP_TITLE_BAR_HEIGHT)).toBe(0);
+  });
+
+  it("Windows 预览查询参数只在显式开启时生效", () => {
+    expect(shouldSimulateWindowsCaption("?winPreview=1")).toBe(true);
+    expect(shouldSimulateWindowsCaption("?winPreview=0")).toBe(false);
+    expect(shouldSimulateWindowsCaption("")).toBe(false);
+    expect(getDesktopTitleBarPadding("win32").right).toBeGreaterThan(3 * 46);
   });
 });

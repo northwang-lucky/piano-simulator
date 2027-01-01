@@ -11,7 +11,10 @@ const WIN_TITLE_BAR_LEFT_PAD_PX = 16;
 const WIN_CAPTION_BUTTONS_CLEARANCE_PX = 148;
 
 const DARWIN_PLATFORM = "darwin";
+const WIN32_PLATFORM = "win32";
 const ELECTRON_UA_MARKER = "Electron/";
+const WIN_PREVIEW_QUERY_KEY = "winPreview";
+const WIN_PREVIEW_QUERY_VALUE = "1";
 
 export interface TitleBarPadding {
   readonly left: number;
@@ -36,6 +39,11 @@ export function getDesktopTitleBarPadding(platform: string): TitleBarPadding {
     return { left: MAC_TRAFFIC_LIGHT_CLEARANCE_PX, right: MAC_TITLE_BAR_RIGHT_PAD_PX };
   }
   return { left: WIN_TITLE_BAR_LEFT_PAD_PX, right: WIN_CAPTION_BUTTONS_CLEARANCE_PX };
+}
+
+/** 判断 URL 是否显式开启本地 Windows 顶栏预览（仅本地预览启动器注入，正式包不带该参数）。 */
+export function shouldSimulateWindowsCaption(search: string): boolean {
+  return new URLSearchParams(search).get(WIN_PREVIEW_QUERY_KEY) === WIN_PREVIEW_QUERY_VALUE;
 }
 
 /** 读取桌面壳平台：优先读 sandbox preload 注入的安全桥，未注入时回退 UA 识别。 */
